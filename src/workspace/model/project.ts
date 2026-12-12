@@ -373,6 +373,9 @@ export function duplicateProject(p: ProjectDoc, name: string, now = Date.now()):
   copy.model.name = name;
   copy.createdAt = now;
   copy.updatedAt = now;
+  // Run results belong to the project they were computed for (see the duplicate dialog hint).
+  copy.run = null;
+  copy.ui = { ...copy.ui, compareKey: null };
   return copy;
 }
 

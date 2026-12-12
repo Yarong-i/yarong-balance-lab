@@ -113,3 +113,28 @@ export function StepChart(props: { steps: Array<{ label: string; t: number }>; u
     </div>
   );
 }
+
+/** Original (dashed grey) vs candidate (solid accent) time to each step of the first cycle. */
+export function StepCompareChart(props: { steps: Array<{ label: string; old: number | null; cur: number | null }>; unit: string; oldName: string; newName: string; testId?: string }) {
+  return (
+    <div className="chart-box" data-testid={props.testId}>
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={props.steps} margin={{ top: 14, right: 22, bottom: 4, left: 4 }}>
+          <defs>
+            <linearGradient id="cmpFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={NEW} stopOpacity={0.24} />
+              <stop offset="100%" stopColor={NEW} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          {grid}
+          <XAxis dataKey="label" {...axis} interval="preserveStartEnd" />
+          <YAxis {...axis} width={52} tickFormatter={(v: number) => `${num(v, 0)}${props.unit}`} />
+          <Tooltip content={<Tip xLabel="" unit={props.unit} xUnit="" />} cursor={{ stroke: '#5b5c6c' }} />
+          <Area dataKey="cur" tooltipType="none" legendType="none" type="linear" stroke="none" fill="url(#cmpFill)" isAnimationActive={false} connectNulls />
+          <Line dataKey="old" name={props.oldName} type="linear" stroke={OLD} strokeWidth={2} strokeDasharray="6 4" dot={{ r: 3, fill: '#191a21', stroke: OLD, strokeWidth: 2 }} isAnimationActive={false} connectNulls />
+          <Line dataKey="cur" name={props.newName} type="linear" stroke={NEW} strokeWidth={2} dot={{ r: 4, fill: '#191a21', stroke: NEW, strokeWidth: 2 }} isAnimationActive={false} connectNulls />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

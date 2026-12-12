@@ -358,3 +358,15 @@ ul.diag { margin: 0; padding-left: 18px; color: var(--c-amber); font-size: var(-
 .mini.narrow input { width: 64px; padding: 7px 8px; }
 .mini.inline { display: flex; align-items: center; gap: 8px; }
 .mini.inline input { width: 72px; padding: 6px 8px; }
+
+/* compare */
+.change-summary { display: flex; align-items: center; gap: 14px; }
+.change-summary .grow { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.change-summary small { color: var(--c-muted); }
+.change-list { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--fs-md, 14px); }
+.change-list .old { color: var(--c-muted); }
+.change-list .new { color: var(--c-new); font-weight: 600; }
+.change-summary > .tag { flex: none; }
+tr.selectable { cursor: pointer; }
+.empty-state { display: grid; justify-items: center; gap: 14px; padding: 48px 24px; text-align: center; color: var(--c-muted); }
+.stack > .summary-cards { margin-bottom: 0; }

@@ -244,7 +244,7 @@ export class WorkspaceStore {
   /** Adds an imported project. `overwrite` replaces the project with the same id (caller confirmed). */
   importProject(p: ProjectDoc, mode: 'new' | 'overwrite'): ProjectDoc {
     let doc = p;
-    if (mode === 'new' && this.state.projects.some((x) => x.id === p.id)) doc = duplicateProject(p, p.name, this.now());
+    if (mode === 'new' && this.state.projects.some((x) => x.id === p.id)) doc = { ...duplicateProject(p, p.name, this.now()), run: p.run, ui: p.ui };
     const exists = this.state.projects.some((x) => x.id === doc.id);
     const projects = exists ? this.state.projects.map((x) => (x.id === doc.id ? doc : x)) : [...this.state.projects, doc];
     this.histories.delete(doc.id);
