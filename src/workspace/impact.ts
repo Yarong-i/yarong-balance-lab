@@ -138,12 +138,16 @@ export function impactRow(base: SimulationResult, trial: ImpactTrial, result: Si
   const cmp = compareTrial(base, result, trial.facilityId);
   const after = metricOf(result, metric);
   const flags = { after, stopsBuying: cmp.stopsBuying, startsBuying: cmp.startsBuying, orderChanged: cmp.orderChanged };
-  if (cmp.before.buyTime === null && cmp.after.buyTime === null) return { ...row, ...flags, kind: 'never-bought' };
+  // "never bought" only when the result is also unchanged: a price can still matter without a purchase (the
+  // efficiency strategy weighs it when planning the purchases it unlocks), and that real change is reported (P5.1)
+  const neverBought = cmp.before.buyTime === null && cmp.after.buyTime === null;
   if (before !== null && after !== null) {
     const same = sameTime(before, after);
     const delta = same ? 0 : after - before;
+    if (same && neverBought) return { ...row, ...flags, kind: 'never-bought' };
     return { ...row, ...flags, delta, rate: before > 0 ? delta / before : null, kind: same ? 'same' : 'changed' };
   }
+  if (neverBought && before === null && after === null) return { ...row, ...flags, kind: 'never-bought' };
   return { ...row, ...flags, kind: before !== null ? 'lost' : after !== null ? 'gained' : 'neither' };
 }
 

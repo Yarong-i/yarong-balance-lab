@@ -87,6 +87,19 @@ export function longestWait(span: Span, targets: readonly Target[], playerId: st
 }
 
 /**
+ * The other kind of wait (the one that was not the longest) checked against its own goal, so a rebirth-wait goal is
+ * still reported when a purchase wait happened to be longer (P5.1). null without such a goal or such a wait.
+ */
+export function otherWaitGoal(span: Span, targets: readonly Target[], playerId: string, longest: CycleEvent['type']): { kind: CycleEvent['type']; seconds: number; goal: number; over: number } | null {
+  const kind: CycleEvent['type'] = longest === 'purchase' ? 'rebirth' : 'purchase';
+  const goal = waitGoal(targets, playerId, kind);
+  if (goal === null) return null;
+  let seconds = -1;
+  for (const e of span.events) if (e.type === kind && e.waitSeconds > seconds) seconds = e.waitSeconds;
+  return seconds < 0 ? null : { kind, seconds, goal, over: Math.max(0, seconds - goal) };
+}
+
+/**
  * The player's max-wait goal for this kind of wait, from the auto-balancing goals ("Longest wait between
  * purchases" / "Longest wait before a rebirth"). Uses the upper bound: ≤ value, range max, or = value ± tolerance.
  * null when no such goal is set (a long wait is then reported without judging it).

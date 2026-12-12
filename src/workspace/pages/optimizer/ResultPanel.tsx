@@ -61,6 +61,11 @@ export function ResultPanel({ run }: { run: StoredRun }) {
           </span>
         </div>
         {t(`state.desc.${r.outcome}` as DictKey) && <p data-testid="outcome-desc">{t(`state.desc.${r.outcome}` as DictKey)}</p>}
+        {run.problem.targets.length > 0 && !run.problem.targets.some((x) => x.required) && (
+          <p className="note warn" data-testid="outcome-no-required">
+            {t('opt.noRequired')}
+          </p>
+        )}
         <p className="muted small">
           {t('opt.finished', { when: dateTime(run.finishedAt, lang), algo: t(`algo.${r.algorithm}` as DictKey), seed: r.seed })} ·{' '}
           {t('opt.evalSummary', { e: num(r.evaluations, 0), c: num(r.cacheHits, 0), ms: duration(r.elapsedMs, lang) })} · {t('opt.combos')} {num(r.totalCombinations, 0)} ·{' '}

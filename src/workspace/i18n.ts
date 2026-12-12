@@ -267,7 +267,7 @@ const ko = {
   'sim.incomeAfter': '이후 초당 수익',
   'sim.rebirthEvent': '환생 #{n}',
   'sim.endEvent': '종료',
-  'sim.truncated': '처음 {n}개 이벤트만 표시합니다 (전체 {total}개).',
+  'sim.truncated': '표에는 처음 {n}개 이벤트만 보여 줍니다(전체 {total}개). 회차를 고르면 그 회차의 이벤트를 볼 수 있습니다.',
   'sim.compare': '플레이어별 비교',
   'sim.compareChart': '플레이어별 성장 곡선 (초당 수익)',
   'sim.status': '결과',
@@ -784,6 +784,18 @@ const ko = {
   'compare.gap.absRel': '초 단위 차이가 크다고 해서 상대적인 차이(비율)도 큰 것은 아닙니다. 두 값을 따로 보세요.',
   'compare.truncated': '처음 {n}개 행만 표시합니다(전체 {total}개).',
   'sim.descCompare': '선택한 플레이어들의 결과를 기준 플레이어와 비교합니다.',
+  'opt.blocked.outside': '{v}의 지금 값({now})이 바꿀 범위({min}~{max}) 밖이거나 간격에 맞지 않습니다. 지금 설정과 비교할 수 있도록 범위에 지금 값을 포함하세요.',
+  'opt.noRequired': '필수 목표가 없습니다. 위 판정은 목표 충족 여부와 관계없이 목표에 가장 가까운 설정을 뜻하므로, 각 목표를 만족했는지는 아래 목표별 결과에서 확인하세요.',
+  'impact.lead.down.otherOnly': '가격을 {p} 낮춰 {m} 시간이 달라진 설비는 없지만, {m} 도달 여부가 바뀌거나 계산을 마치지 못한 설비가 있습니다. 아래 목록을 확인하세요.',
+  'impact.lead.up.otherOnly': '가격을 {p} 올려 {m} 시간이 달라진 설비는 없지만, {m} 도달 여부가 바뀌거나 계산을 마치지 못한 설비가 있습니다. 아래 목록을 확인하세요.',
+  'insight.goal.other.purchase.over': '구매 사이 가장 긴 대기 {s}는 최대 대기 목표 {goal}보다 {d} 깁니다.',
+  'insight.goal.other.purchase.ok': '구매 사이 가장 긴 대기 {s}는 최대 대기 목표 {goal} 이내입니다.',
+  'insight.goal.other.rebirth.over': '환생 전 가장 긴 대기 {s}는 최대 대기 목표 {goal}보다 {d} 깁니다.',
+  'insight.goal.other.rebirth.ok': '환생 전 가장 긴 대기 {s}는 최대 대기 목표 {goal} 이내입니다.',
+  'compare.notRun': '아직 계산 안 함',
+  'sim.jumpHidden': '이 이벤트는 표에 보이는 처음 {n}행 밖에 있어 표에서 표시할 수 없습니다.',
+  'insight.pay.truncated': '표에는 처음 {n}개 구매만 보여 줍니다(전체 {total}개). 위의 개수는 전체 구매 기준입니다.',
+  'cmp.topMoreTargets': '목표가 {total}개라 표에는 처음 {n}개 목표의 값만 보여 줍니다. 후보를 고르면 모든 목표의 결과를 볼 수 있습니다.',
 };
 
 export type DictKey = keyof typeof ko;
@@ -1051,7 +1063,7 @@ const en: Dict = {
   'sim.incomeAfter': 'Income after',
   'sim.rebirthEvent': 'Rebirth #{n}',
   'sim.endEvent': 'End',
-  'sim.truncated': 'Showing the first {n} events (of {total}).',
+  'sim.truncated': 'The table shows only the first {n} events (of {total}). Pick a cycle to see that cycle’s events.',
   'sim.compare': 'Players compared',
   'sim.compareChart': 'Growth curves by player (income per second)',
   'sim.status': 'Result',
@@ -1566,10 +1578,24 @@ const en: Dict = {
   'compare.gap.absRel': 'A larger difference in seconds doesn’t mean a larger relative gap (ratio); read the two separately.',
   'compare.truncated': 'Showing the first {n} rows (of {total}).',
   'sim.descCompare': 'Compare the selected players’ results with a baseline player.',
+  'opt.blocked.outside': 'The current value of {v} ({now}) is outside its range ({min}–{max}) or off its grid. Include the current value in the range so results can be compared with the current setting.',
+  'opt.noRequired': 'No goal is marked must-meet. The verdict above is the setting closest to the goals whether or not they are met; check each goal below.',
+  'impact.lead.down.otherOnly': 'Lowering a single price by {p} didn’t change the time to {m} for any facility, but for some it changed whether {m} is reached, or the run didn’t finish. See the list below.',
+  'impact.lead.up.otherOnly': 'Raising a single price by {p} didn’t change the time to {m} for any facility, but for some it changed whether {m} is reached, or the run didn’t finish. See the list below.',
+  'insight.goal.other.purchase.over': 'The longest wait between purchases, {s}, is {d} over its max-wait goal of {goal}.',
+  'insight.goal.other.purchase.ok': 'The longest wait between purchases, {s}, is within its max-wait goal of {goal}.',
+  'insight.goal.other.rebirth.over': 'The longest wait before a rebirth, {s}, is {d} over its max-wait goal of {goal}.',
+  'insight.goal.other.rebirth.ok': 'The longest wait before a rebirth, {s}, is within its max-wait goal of {goal}.',
+  'compare.notRun': 'Not calculated yet',
+  'sim.jumpHidden': 'This event is past the first {n} rows the log shows, so it can’t be shown in the table.',
+  'insight.pay.truncated': 'The table shows only the first {n} purchases (of {total}). The counts above include every purchase.',
+  'cmp.topMoreTargets': 'There are {total} goals; the table shows values for the first {n}. Select a candidate to see every goal.',
 };
 
 export const DICTS: Record<Lang, Dict> = { ko, en };
 
 export function fill(s: string, vars: Record<string, string | number> = {}): string {
-  return s.replace(/\{(\w+)\}/g, (_, k: string) => (k in vars ? String(vars[k]) : `{${k}}`));
+  const out = s.replace(/\{(\w+)\}/g, (_, k: string) => (k in vars ? String(vars[k]) : `{${k}}`));
+  // Korean ordinals: "1번째" reads as "첫 번째" ("첫 번째 구매", "첫 번째 환생"); 2번째, 11번째 … stay as they are
+  return out.includes('번째') ? out.replace(/(?<![\d.,])1번째/g, '첫 번째') : out;
 }

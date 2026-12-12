@@ -11,16 +11,13 @@ let LOCALE = 'en-US';
 export function setFormatLang(lang: Lang): void {
   LOCALE = localeOf(lang);
 }
-export function formatLocale(): string {
-  return LOCALE;
-}
-
 const nf = new Map<string, Intl.NumberFormat>();
 function fmt(maxFrac: number, minFrac = 0): Intl.NumberFormat {
   const k = `${LOCALE}:${maxFrac}:${minFrac}`;
   let f = nf.get(k);
   if (!f) {
-    f = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: maxFrac, minimumFractionDigits: minFrac });
+    // signDisplay "negative": a value that rounds to zero is shown as 0, never "-0" (P5.1)
+    f = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: maxFrac, minimumFractionDigits: minFrac, signDisplay: 'negative' } as unknown as Intl.NumberFormatOptions);
     nf.set(k, f);
   }
   return f;
@@ -78,12 +75,13 @@ export function minus(s: string): string {
 export function pct(x: number | null | undefined): string {
   if (x === null || x === undefined || !Number.isFinite(x)) return '—';
   const s = fmt(2).format(x * 100);
-  return `${x > 0 ? '+' : ''}${minus(s)}%`;
+  return `${x > 0 && /[1-9]/.test(s) ? '+' : ''}${minus(s)}%`;
 }
 
 export function signed(x: number | null | undefined, maxFrac = 2): string {
   if (x === null || x === undefined || !Number.isFinite(x)) return '—';
-  return `${x > 0 ? '+' : ''}${minus(num(x, maxFrac))}`;
+  const s = num(x, maxFrac);
+  return `${x > 0 && /[1-9]/.test(s) ? '+' : ''}${minus(s)}`;
 }
 
 /** Relative change (after − before) / |before|; null when undefined. */

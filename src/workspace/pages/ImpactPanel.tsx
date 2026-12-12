@@ -140,9 +140,13 @@ export function ImpactPanel(props: { project: ProjectDoc; player: PlayerType; pr
   if (result && report) {
     const m = metricNoun(result.settings.metric);
     const p = `${num(result.settings.percent, 2)}%`;
+    // "nothing changed" only when nothing did: rows that became (un)reachable or failed are not "no change"
+    const otherOnly = !top && report.other.some((r) => r.kind === 'lost' || r.kind === 'gained' || r.kind === 'error');
     lead = top
       ? t(`impact.lead.${result.settings.direction}.${top.delta! < 0 ? 'faster' : 'slower'}` as DictKey, { f: nameOf(top.facilityId), p, m, d: s(Math.abs(top.delta!)) })
-      : t(`impact.lead.${result.settings.direction}.none` as DictKey, { p, m });
+      : otherOnly
+        ? t(`impact.lead.${result.settings.direction}.otherOnly` as DictKey, { p, m })
+        : t(`impact.lead.${result.settings.direction}.none` as DictKey, { p, m });
   }
 
   const flags = (r: ImpactRow) => (
@@ -153,7 +157,8 @@ export function ImpactPanel(props: { project: ProjectDoc; player: PlayerType; pr
     </>
   );
   const detailBtn = (r: ImpactRow) =>
-    r.kind === 'invalid' ? null : (
+    // an outdated result's tested price belongs to the old base price: no what-if from it
+    r.kind === 'invalid' || stale ? null : (
       <button type="button" className="link-btn" data-testid={`impact-detail-${r.facilityId}`} aria-label={t('impact.detailFor', { f: nameOf(r.facilityId) })} onClick={() => props.onDetail(r.facilityId, r.price)}>
         {t('impact.detail')}
       </button>

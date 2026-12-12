@@ -1,6 +1,7 @@
 /** Variables to change: target value, range, step, integer, allow/lock, value count. */
+import { useMemo } from 'react';
 import type { ValidationIssue } from '../../../engine/index.ts';
-import { buildDomain, readValue, validateProblem, type FacilityField, type RebirthField, type VariableSpec, type VariableTarget } from '../../../optimizer/index.ts';
+import { buildDomain, readValue, type FacilityField, type RebirthField, type VariableSpec, type VariableTarget } from '../../../optimizer/index.ts';
 import { useStore, useT } from '../../context.tsx';
 import type { DictKey } from '../../i18n.ts';
 import { addVariable, removeVariable, updateVariable } from '../../model/edit.ts';
@@ -23,7 +24,7 @@ function parseTarget(s: string): VariableTarget {
   return { kind: 'facility', facilityId: a, field: b as FacilityField };
 }
 
-export function domainSize(v: VariableSpec, p: ProjectDoc): number | null {
+export function domainSize(v: VariableSpec, p: Pick<ProjectDoc, 'model'>): number | null {
   try {
     return v.enabled ? buildDomain(v, readValue(p.model, v.target)).length : 1;
   } catch {
@@ -36,6 +37,8 @@ export function VariablesPanel({ project, issues }: { project: ProjectDoc; issue
   const { t } = useT();
   const model = project.model;
   const vars = project.optimizer.variables;
+  // a domain can hold hundreds of thousands of values: count once per edit, not on every progress update of a run
+  const sizes = useMemo(() => vars.map((v) => domainSize(v, { model })), [vars, model]);
   const used = new Set(vars.map((v) => targetId(v.target)));
   const options: Array<{ group: string; items: Array<{ id: string; label: string }> }> = [
     ...model.facilities.map((f) => ({
@@ -106,7 +109,7 @@ export function VariablesPanel({ project, issues }: { project: ProjectDoc; issue
                   current = null;
                 }
                 const errs = rowIssues(i);
-                const n = errs.length ? null : domainSize(v, project);
+                const n = errs.length ? null : sizes[i]!;
                 const label = varLabel(v.target, model, t);
                 return (
                   <tr key={v.id} data-testid="var-row" className={v.enabled ? '' : 'locked-row'}>
@@ -181,9 +184,4 @@ export function VariablesPanel({ project, issues }: { project: ProjectDoc; issue
       )}
     </section>
   );
-}
-
-/** Problem issues for the current setup (engine model issues are shown on the economy page). */
-export function problemIssues(problem: Parameters<typeof validateProblem>[0]): ValidationIssue[] {
-  return validateProblem(problem);
 }

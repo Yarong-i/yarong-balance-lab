@@ -8,7 +8,7 @@ import { useT } from '../context.tsx';
 import type { DictKey } from '../i18n.ts';
 import { canonical, type PlayerType, type ProjectDoc } from '../model/project.ts';
 import { playerSimInput } from '../model/problem.ts';
-import { compareTrial, longestWait, paybackRows, spanOf, withFirstPrice, type CycleEvent, type PaybackRow } from '../analysis.ts';
+import { compareTrial, longestWait, otherWaitGoal, paybackRows, spanOf, withFirstPrice, type CycleEvent, type PaybackRow } from '../analysis.ts';
 import { money, num, secs, type Precision } from '../format.ts';
 import { useSimBatch } from '../useSim.ts';
 import { ERROR_REASONS } from '../impact.ts';
@@ -56,6 +56,7 @@ export function SimulationInsight(props: {
   const nameOf = (id: string) => names.get(id) ?? id;
   const span = useMemo(() => spanOf(r, cycle), [r, cycle]);
   const wait = useMemo(() => longestWait(span, project.optimizer.targets, player.id), [span, project.optimizer.targets, player.id]);
+  const other = useMemo(() => (wait ? otherWaitGoal(span, project.optimizer.targets, player.id, wait.event.type) : null), [wait, span, project.optimizer.targets, player.id]);
   const rows = useMemo(() => paybackRows(r, span, model), [r, span, model]);
   const s = (x: number | null) => secs(x, lang, prec);
   const eventLabel = (e: CycleEvent) => (e.type === 'purchase' ? `${nameOf(e.facilityId)}${e.level > 1 ? ` Lv ${e.level}` : ''}` : t('sim.rebirthEvent', { n: e.rebirthIndex }));
@@ -74,8 +75,23 @@ export function SimulationInsight(props: {
         ? t('insight.lead.purchase', { scope, what: eventLabel(wait.event), s: s(wait.seconds), share })
         : t('insight.lead.rebirth', { scope, n: wait.event.rebirthIndex, s: s(wait.seconds), share });
   }
-  const goalLine =
-    !wait ? null : wait.goal === null ? t('insight.goal.none') : wait.over! > 0 ? t('insight.goal.over', { goal: s(wait.goal), d: s(wait.over) }) : t('insight.goal.ok', { goal: s(wait.goal) });
+  const goalLine = !wait
+    ? null
+    : [
+        wait.goal === null
+          ? other
+            ? null
+            : t('insight.goal.none')
+          : wait.over! > 0
+            ? t('insight.goal.over', { goal: s(wait.goal), d: s(wait.over) })
+            : t('insight.goal.ok', { goal: s(wait.goal) }),
+        other &&
+          (other.over > 0
+            ? t(other.kind === 'purchase' ? 'insight.goal.other.purchase.over' : 'insight.goal.other.rebirth.over', { s: s(other.seconds), goal: s(other.goal), d: s(other.over) })
+            : t(other.kind === 'purchase' ? 'insight.goal.other.purchase.ok' : 'insight.goal.other.rebirth.ok', { s: s(other.seconds), goal: s(other.goal) })),
+      ]
+        .filter(Boolean)
+        .join(' ');
   const from = wait ? (wait.previous ? eventLabel(wait.previous) : cycle <= 1 ? t('sim.start') : t('insight.cycleStart')) : '';
   const fromTime = wait ? (wait.previous ? wait.previous.time : span.start) : 0;
   const rel = (x: number) => (cycle === 0 ? x : x - span.start);
@@ -148,6 +164,11 @@ export function SimulationInsight(props: {
             <p className="muted">{t('insight.pay.none')}</p>
           ) : (
             <div className="table-wrap">
+              {rows.length > MAX_PAY_ROWS && (
+                <p className="note warn" data-testid="payback-truncated">
+                  {t('insight.pay.truncated', { n: MAX_PAY_ROWS, total: rows.length })}
+                </p>
+              )}
               <table data-testid="payback-table">
                 <thead>
                   <tr>
@@ -192,7 +213,6 @@ export function SimulationInsight(props: {
               </table>
             </div>
           )}
-          {rows.length > MAX_PAY_ROWS && <p className="details">{t('sim.truncated', { n: MAX_PAY_ROWS, total: rows.length })}</p>}
           <p className="small muted">{t('insight.pay.note')}</p>
           {!model.rebirth.resetFacilities && <p className="small muted">{t('insight.pay.keep')}</p>}
             </>

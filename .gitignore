@@ -11,3 +11,12 @@ Yarong-Balance-Lab-Workspace.html
 
 # e2e screenshots
 e2e/shots/
+
+# local environment and editor files (never published)
+.env
+.env.*
+*.local
+.claude/
+.vscode/
+.idea/
+Thumbs.db

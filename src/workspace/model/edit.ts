@@ -299,7 +299,16 @@ export function defaultVariable(model: EconomyModel, target: VariableTarget, id:
     v = 0;
   }
   const field = target.kind === 'baseIncome' ? 'baseIncome' : target.field;
-  const range = (min: number, max: number, step: number, integer: boolean): VariableSpec => ({ id, target, enabled: true, min, max, step, integer });
+  // the range always contains the current value, so the run compares against the real setting (P5.1)
+  const range = (min: number, max: number, step: number, integer: boolean): VariableSpec => ({
+    id,
+    target,
+    enabled: true,
+    min: Number.isFinite(v) ? Math.min(min, v) : min,
+    max: Number.isFinite(v) ? Math.max(max, v) : max,
+    step,
+    integer: integer && Number.isInteger(v),
+  });
   switch (field) {
     case 'costGrowth':
       return range(1, Math.max(2, Math.ceil(v * 1.5 * 10) / 10), 0.05, false);

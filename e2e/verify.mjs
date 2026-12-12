@@ -202,11 +202,11 @@ try {
   await p.fill('[data-testid=var-step-0]', '1');
   await p.locator('[data-testid=var-step-0]').blur();
   await p.click('[data-testid=opt-start]');
-  await p.waitForSelector('[data-testid=opt-evals]');
-  await p.waitForTimeout(800);
+  // wait until evaluations are counting; the stop must then be handled at once (see e2e/optimizer-cancel.mjs)
+  await p.waitForFunction(() => Number((document.querySelector('[data-testid=opt-evals]')?.textContent ?? '').replace(/[^0-9]/g, '')) > 0);
   const evals = await text(p, 'opt-evals');
   await p.click('[data-testid=opt-stop]');
-  await waitText(p, 'opt-progress', '중단', 5000).catch(() => {});
+  await p.waitForSelector('[data-testid=opt-cancelled]', { timeout: 1000 }).catch(() => {});
   check('optimizer: progress updates while running, then cancels', evals !== '' && (await text(p, 'opt-progress')).includes('중단'), evals);
   await p.fill('[data-testid=budget]', '3000');
   await p.locator('[data-testid=budget]').blur();

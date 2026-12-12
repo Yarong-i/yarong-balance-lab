@@ -201,7 +201,11 @@ export function RunPanel({ project, combos, blocked }: { project: ProjectDoc; co
             <span>{t('opt.elapsed')}</span>
             <span data-testid="opt-elapsed">{duration((state.status === 'cancelled' ? state.endedAt : now) - state.startedAt, lang)}</span>
           </div>
-          {state.status === 'cancelled' && <p className="note warn">{t('opt.cancelled')}</p>}
+          {state.status === 'cancelled' && (
+            <p className="note warn" data-testid="opt-cancelled">
+              {t('opt.cancelled')}
+            </p>
+          )}
         </div>
       )}
       {mine && state.status === 'error' && (

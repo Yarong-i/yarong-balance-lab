@@ -1,5 +1,5 @@
 /** Play results: engine results per player (whole run, per cycle, facilities, timeline) or players compared side by side. */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { validateOptions, type EconomyModel, type SimulationResult } from '../../engine/index.ts';
 import { cycleOf, cyclesOf, type CycleEvent } from '../analysis.ts';
 import { SimulationInsight, type WhatIfRequest } from './SimulationInsight.tsx';
@@ -54,6 +54,13 @@ export function SimulationPage() {
     spec!.players.filter((x) => validateOptions(spec!.model, x).length === 0).map((x) => ({ key: x.id, ...playerSimInput(spec!.model, x, 'detailed') })),
   );
   const results = sim.batch?.results ?? null;
+  // the inputs behind each computed key, so an outdated result is described with the settings it was computed from
+  const runSpecs = useRef(new Map<string, RunSpec>());
+  if (spec && !runSpecs.current.has(spec.key)) {
+    runSpecs.current.set(spec.key, spec);
+    if (runSpecs.current.size > 8) runSpecs.current.delete(runSpecs.current.keys().next().value!);
+  }
+  const shownRun = sim.key ? (runSpecs.current.get(sim.key) ?? null) : null;
   const outdated = results !== null && sim.key !== currentKey;
   const running = sim.status === 'running';
 
@@ -151,7 +158,7 @@ export function SimulationPage() {
         onEconomy={() => store.setPage('economy')}
       />
 
-      {compare ? <PlayerComparison project={p} results={results} stale={outdated} prec={prec} /> : r && <PlayerResult project={p} player={player} result={r} prec={prec} stale={outdated} />}
+      {compare ? <PlayerComparison project={p} results={results} run={shownRun} stale={outdated} prec={prec} /> : r && <PlayerResult project={p} player={player} result={r} prec={prec} stale={outdated} />}
     </>
   );
 }
@@ -220,10 +227,13 @@ function PlayerResult({ project, player, result: r, prec, stale }: { project: Pr
   const incomplete = (c: number) => c > s.rebirthCount;
   // "Show in event log": the row of the event is scrolled into view, focused and briefly highlighted.
   const [flash, setFlash] = useState<number | null>(null);
+  /** an event that "Show in event log" could not show: it lies past the rows the log draws (P5.1) */
+  const [hidden, setHidden] = useState<number | null>(null);
   const [whatIf, setWhatIf] = useState<WhatIfRequest | null>(null);
   useEffect(() => {
     if (flash === null) return;
     const row = document.getElementById(`ev-${flash}`);
+    setHidden(row ? null : flash);
     row?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
     row?.focus({ preventScroll: true });
     const timer = setTimeout(() => setFlash(null), 2400);
@@ -313,6 +323,16 @@ function PlayerResult({ project, player, result: r, prec, stale }: { project: Pr
           <h2>{t('sim.timeline')}</h2>
           <small>{t('sim.longest')}</small>
         </div>
+        {rows.length > MAX_ROWS && (
+          <p className="note warn" data-testid="timeline-truncated">
+            {t('sim.truncated', { n: MAX_ROWS, total: rows.length })}
+          </p>
+        )}
+        {hidden !== null && (
+          <p className="note warn" data-testid="timeline-hidden">
+            {t('sim.jumpHidden', { n: MAX_ROWS })}
+          </p>
+        )}
         {rows.length === 0 ? (
           <p className="pad muted">{t('sim.noEvents')}</p>
         ) : (
@@ -354,7 +374,6 @@ function PlayerResult({ project, player, result: r, prec, stale }: { project: Pr
             </table>
           </div>
         )}
-        {rows.length > MAX_ROWS && <p className="details">{t('sim.truncated', { n: MAX_ROWS, total: rows.length })}</p>}
       </section>
 
       <section className="panel">

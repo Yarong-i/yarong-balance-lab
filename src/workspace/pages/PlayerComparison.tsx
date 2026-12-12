@@ -4,7 +4,7 @@
  * several settings differ, and times that were not reached are never estimated or shown as 0.
  */
 import { useState, type ReactNode } from 'react';
-import type { SimulationResult } from '../../engine/index.ts';
+import type { EconomyModel, SimulationResult } from '../../engine/index.ts';
 import { useStore, useT, type T } from '../context.tsx';
 import type { DictKey } from '../i18n.ts';
 import { withJosa } from '../locale.ts';
@@ -23,11 +23,20 @@ const MAX_MARKS = 200;
 
 const close = (x: number, y: number) => Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x), Math.abs(y));
 
-export function PlayerComparison(props: { project: ProjectDoc; results: Record<string, SimulationResult> | null; stale: boolean; prec: Precision }) {
+/**
+ * `run` is the model and players the shown results were computed from. When the results are outdated (settings
+ * changed since), settings sentences and the goal count come from that run, never from the current project (P5.1).
+ */
+export function PlayerComparison(props: { project: ProjectDoc; results: Record<string, SimulationResult> | null; run: { model: EconomyModel; players: PlayerType[] } | null; stale: boolean; prec: Precision }) {
   const store = useStore();
   const { t, lang } = useT();
   const { project, results, prec } = props;
   const model = project.model;
+  const runModel = props.run?.model ?? model;
+  /** the player's settings as computed (current name) */
+  const asRun = (p: PlayerType): PlayerType => ({ ...(props.run?.players.find((x) => x.id === p.id) ?? p), name: p.name });
+  /** why a player has no result: not part of that run (added later) or excluded for invalid settings */
+  const missing = (p: PlayerType) => (props.run && !props.run.players.some((x) => x.id === p.id) ? t('compare.notRun') : t('sim.playerInvalidShort'));
   const players = project.players;
   const [focus, setFocus] = useState<string | null>(null);
 
@@ -141,7 +150,7 @@ export function PlayerComparison(props: { project: ProjectDoc; results: Record<s
                   <Marker color={color(p)} shape={shape(p)} /> {t('compare.pairTitle', { b: p.name, a: base.name })}
                 </h3>
                 <ul>
-                  {pairLines(t, lang, model, base, p, fb, facts.get(p.id) ?? null, s).map((l, i) => (
+                  {pairLines(t, lang, runModel, asRun(base), asRun(p), fb, facts.get(p.id) ?? null, s, missing).map((l, i) => (
                     <li key={i} data-testid={l.id ? `compare-line-${l.id}` : undefined}>
                       {l.text}
                     </li>
@@ -179,7 +188,7 @@ export function PlayerComparison(props: { project: ProjectDoc; results: Record<s
                 </tr>
               </thead>
               <tbody>
-                {metricRows(t, model.base.targetRebirths).map((m) => (
+                {metricRows(t, runModel.base.targetRebirths).map((m) => (
                   <tr key={m.key} data-testid={`compare-row-${m.key}`}>
                     <td className="l">{m.label}</td>
                     {sel.map((p) => {
@@ -187,16 +196,16 @@ export function PlayerComparison(props: { project: ProjectDoc; results: Record<s
                       if (!f || f.error)
                         return (
                           <td key={p.id}>
-                            <span className="tag err">{f ? t(`reason.${f.endReason}` as DictKey) : t('sim.playerInvalidShort')}</span>
+                            <span className="tag err">{f ? t(`reason.${f.endReason}` as DictKey) : missing(p)}</span>
                           </td>
                         );
                       const v = m.get(f);
-                      const shown = v === null ? <span className="muted">{m.time ? t('impact.notReached') : '—'}</span> : m.time ? s(v) : num(v, 0);
+                      const shown = v === null ? <span className="muted">{m.reach ? t('impact.notReached') : '—'}</span> : m.time ? s(v) : num(v, 0);
                       const bv = fb && !fb.error ? m.get(fb) : null;
                       return (
                         <td key={p.id}>
                           <div>{shown}</div>
-                          {p !== base && fb && !fb.error && <div className="small muted compare-delta">{deltaText(t, ratio(bv, v), m.time, sec)}</div>}
+                          {p !== base && fb && !fb.error && <div className="small muted compare-delta">{deltaText(t, ratio(bv, v), m.time, m.reach, sec)}</div>}
                         </td>
                       );
                     })}
@@ -289,26 +298,28 @@ interface MetricRow {
   key: string;
   label: string;
   time: boolean;
+  /** a time to reach something: missing means "not reached", and base ÷ other is a speed */
+  reach: boolean;
   get: (f: PlayerFacts) => number | null;
 }
 function metricRows(t: T, target: number): MetricRow[] {
   return [
-    { key: 'first', label: t('sim.firstRebirth'), time: true, get: (f) => f.firstRebirth },
-    { key: 'goal', label: t('compare.m.goal', { n: target }), time: true, get: (f) => f.goalTime },
-    { key: 'purchaseWait', label: t('metric.maxPurchaseWait'), time: true, get: (f) => f.maxPurchaseWait },
-    { key: 'rebirthWait', label: t('metric.maxRebirthWait'), time: true, get: (f) => f.maxRebirthWait },
-    { key: 'purchases', label: t('sim.purchases'), time: false, get: (f) => f.purchaseCount },
-    { key: 'rebirths', label: t('compare.m.rebirths'), time: false, get: (f) => f.rebirthCount },
+    { key: 'first', label: t('sim.firstRebirth'), time: true, reach: true, get: (f) => f.firstRebirth },
+    { key: 'goal', label: t('compare.m.goal', { n: target }), time: true, reach: true, get: (f) => f.goalTime },
+    { key: 'purchaseWait', label: t('metric.maxPurchaseWait'), time: true, reach: false, get: (f) => f.maxPurchaseWait },
+    { key: 'rebirthWait', label: t('metric.maxRebirthWait'), time: true, reach: false, get: (f) => f.maxRebirthWait },
+    { key: 'purchases', label: t('sim.purchases'), time: false, reach: false, get: (f) => f.purchaseCount },
+    { key: 'rebirths', label: t('compare.m.rebirths'), time: false, reach: false, get: (f) => f.rebirthCount },
   ];
 }
 
 /** "+10.00 s · −50% · 2× speed" against the baseline, or why it cannot be computed. */
-function deltaText(t: T, r: Ratio, time: boolean, sec: string): string {
+function deltaText(t: T, r: Ratio, time: boolean, reach: boolean, sec: string): string {
   if (r.diff === null) return t('compare.notComparable');
   const d = time ? signedDelta(r.diff, unitSuffix(sec), true) : `${r.diff > 0 ? '+' : ''}${minus(num(r.diff, 0))}`;
   if (!time) return d;
   if (r.issue === 'zero') return `${d} · ${t('compare.zero')}`;
-  return `${d} · ${pct(r.rate)} · ${t('compare.speed', { x: num(r.speed, 2) })}`;
+  return reach ? `${d} · ${pct(r.rate)} · ${t('compare.speed', { x: num(r.speed, 2) })}` : `${d} · ${pct(r.rate)}`;
 }
 
 const strategyName = (t: T, p: PlayerType) => t(`strategy.${p.strategy.type}` as DictKey);
@@ -322,6 +333,7 @@ function pairLines(
   fa: PlayerFacts | null,
   fb: PlayerFacts | null,
   s: (x: number | null) => string,
+  missing: (p: PlayerType) => string,
 ): Array<{ text: string; id?: string }> {
   const lines: Array<{ text: string; id?: string }> = [];
   const ma = effectiveMultiplier(model, a);
@@ -338,7 +350,7 @@ function pairLines(
       [a, fa],
       [b, fb],
     ] as const)
-      if (!f || f.error) lines.push({ id: 'error', text: t('compare.error', { p: p.name, reason: f ? t(`reason.${f.endReason}` as DictKey) : t('sim.playerInvalidShort') }) });
+      if (!f || f.error) lines.push({ id: 'error', text: t('compare.error', { p: p.name, reason: f ? t(`reason.${f.endReason}` as DictKey) : missing(p) }) });
     return lines;
   }
   if (identicalFacts(fa, fb)) {

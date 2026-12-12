@@ -1,0 +1,78 @@
+# Checks only: type check, unit/UI tests, production build, and browser E2E against the build served
+# under the GitHub Pages sub-path. Nothing is deployed from this workflow.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck, tests, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 3
+
+  e2e:
+    name: Browser E2E (Pages sub-path)
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Google Chrome is preinstalled on GitHub's Ubuntu runners; playwright-core drives it directly.
+      CHROME: /usr/bin/google-chrome
+      BASE: http://127.0.0.1:4173/yarong-balance-lab/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Korean fonts (layout checks measure Korean text)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - name: Serve the build under /yarong-balance-lab/
+        run: |
+          node e2e/serve-pages.mjs &
+          for i in $(seq 1 30); do curl -sf "$BASE" > /dev/null && break; sleep 1; done
+      - run: node e2e/verify.mjs
+      - run: node e2e/i18n.mjs
+      - run: node e2e/player-compare.mjs
+      - run: RUNS=3 node e2e/optimizer-cancel.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-screenshots
+          path: e2e/shots/
+          retention-days: 7

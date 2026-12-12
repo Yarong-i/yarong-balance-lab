@@ -294,6 +294,11 @@ function Compare({ project: p, run }: { project: ProjectDoc; run: StoredRun }) {
           <PanelHead title={t('opt.top', { n: cands.length })}>
             <small>{t('cmp.pickHint')}</small>
           </PanelHead>
+          {run.problem.targets.length > 2 && (
+            <p className="panel-sub" data-testid="cmp-top-more">
+              {t('cmp.topMoreTargets', { n: 2, total: run.problem.targets.length })}
+            </p>
+          )}
           <div className="table-wrap">
             <table data-testid="cmp-top">
               <thead>

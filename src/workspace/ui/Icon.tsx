@@ -61,13 +61,5 @@ export function Icon({ name, size = 17 }: { name: IconName; size?: number }) {
   );
 }
 
-export function Ic({ name, tone = '', size = 'md' }: { name: IconName; tone?: '' | 'gray' | 'green'; size?: 'md' | 'sm' }) {
-  return (
-    <span className={`ic ${tone} ${size === 'sm' ? 'sm' : ''}`}>
-      <Icon name={name} size={size === 'sm' ? 15 : 18} />
-    </span>
-  );
-}
-
 /** Icon for a strategy type. */
 export const STRATEGY_ICON: Record<string, IconName> = { cheapest: 'coin', efficiency: 'bolt', ordered: 'list', random: 'dice' };
