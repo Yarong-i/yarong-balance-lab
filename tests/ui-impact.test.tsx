@@ -43,7 +43,7 @@ describe('which prices have the biggest impact (P3.2)', () => {
     const rows = within(screen.getByTestId('impact-table')).getAllByRole('row').slice(1);
     expect(rows.map((r) => r.getAttribute('data-testid'))).toEqual(['impact-row-sorter', 'impact-row-furnace', 'impact-row-final-unit', 'impact-row-compressor']);
     const sorter = text('impact-row-sorter');
-    for (const s of ['640원', '576원', '86.23초', '83.57초', '2.67초 빨라짐', '-3.09%']) expect(sorter).toContain(s);
+    for (const s of ['640원', '576원', '86.23초', '83.57초', '2.67초 빨라짐', '\u22123.09%']) expect(sorter).toContain(s);
     expect(text('impact-row-compressor')).toContain('0.70초 빨라짐');
     expect(screen.getByTestId('impact-row-sorter').getAttribute('data-dir')).toBe('faster');
     expect(screen.queryByTestId('impact-other')).toBeNull();

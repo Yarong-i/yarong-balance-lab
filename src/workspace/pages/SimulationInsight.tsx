@@ -14,6 +14,9 @@ import { useSimBatch } from '../useSim.ts';
 import { ERROR_REASONS } from '../impact.ts';
 import { Btn, NumberField, Seg, TechDetails } from '../ui/controls.tsx';
 
+/** Rows of the payback table drawn at most (the counts above always use every purchase). */
+const MAX_PAY_ROWS = 500;
+
 /** Purchases shown per order line in the what-if result. */
 const ORDER_SHOWN = 8;
 
@@ -77,6 +80,8 @@ export function SimulationInsight(props: {
   const fromTime = wait ? (wait.previous ? wait.previous.time : span.start) : 0;
   const rel = (x: number) => (cycle === 0 ? x : x - span.start);
   const count = (st: PaybackRow['status']) => rows.filter((x) => x.status === st).length;
+  // the calculation is drawn only while it is open (long cycles have thousands of purchases)
+  const [open, setOpen] = useState(false);
 
   return (
     <section className="panel insight" data-testid="insight">
@@ -127,8 +132,10 @@ export function SimulationInsight(props: {
           </p>
         )}
 
-        <details className="insight-details" data-testid="insight-details">
+        <details className="insight-details" data-testid="insight-details" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
           <summary>{t('insight.details')}</summary>
+          {open && (
+            <>
           {wait && (
             <div className="insight-calc" data-testid="insight-calc">
               <h3>{t('insight.calc.wait')}</h3>
@@ -154,7 +161,7 @@ export function SimulationInsight(props: {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((x) => (
+                  {rows.slice(0, MAX_PAY_ROWS).map((x) => (
                     <tr key={x.event.seq} data-status={x.status}>
                       <td className="l">{eventLabel(x.event)}</td>
                       {cycle === 0 && <td>{x.event.rebirthCount + 1}</td>}
@@ -185,8 +192,11 @@ export function SimulationInsight(props: {
               </table>
             </div>
           )}
+          {rows.length > MAX_PAY_ROWS && <p className="details">{t('sim.truncated', { n: MAX_PAY_ROWS, total: rows.length })}</p>}
           <p className="small muted">{t('insight.pay.note')}</p>
           {!model.rebirth.resetFacilities && <p className="small muted">{t('insight.pay.keep')}</p>}
+            </>
+          )}
         </details>
 
         <WhatIf project={project} player={player} defaultFacility={wait?.event.type === 'purchase' ? wait.event.facilityId : null} prec={prec} request={props.request ?? null} />

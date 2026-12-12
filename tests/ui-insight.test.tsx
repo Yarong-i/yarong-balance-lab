@@ -35,6 +35,11 @@ describe('where was the longest wait (P3)', () => {
     expect(text('insight-pay-summary')).toContain('회수 가능 4');
     const details = screen.getByTestId('insight-details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
+    expect(within(details).queryByTestId('payback-table')).toBeNull(); // drawn only when opened
+    act(() => {
+      details.open = true;
+      details.dispatchEvent(new Event('toggle'));
+    });
     expect(within(details).getByTestId('insight-calc').textContent).toContain('압축기(7.00초)부터 분류기(33.67초)까지');
     const table = within(details).getByTestId('payback-table');
     expect(table.textContent).toContain('분류기의 구매 조건'); // the compressor unlocks the sorter

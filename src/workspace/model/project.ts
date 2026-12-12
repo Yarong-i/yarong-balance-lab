@@ -85,6 +85,12 @@ export interface UiState {
   simCycle: number;
   /** Displayed precision of seconds. */
   precision: 2 | 'full';
+  /** Play results: one player's results, or players side by side (missing = individual). */
+  simView?: 'individual' | 'compare';
+  /** Players picked for the comparison (missing = all; unknown ids are ignored). */
+  compareIds?: string[];
+  /** Baseline player of the comparison (missing or unknown = the first picked). */
+  compareBaseId?: string | null;
 }
 
 export interface ProjectDoc {

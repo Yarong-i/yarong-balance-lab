@@ -1,9 +1,10 @@
-/** Play results: engine results per player — whole run, per cycle, facilities, timeline, comparison. */
+/** Play results: engine results per player (whole run, per cycle, facilities, timeline) or players compared side by side. */
 import { useEffect, useMemo, useState } from 'react';
 import { validateOptions, type EconomyModel, type SimulationResult } from '../../engine/index.ts';
 import { cycleOf, cyclesOf, type CycleEvent } from '../analysis.ts';
 import { SimulationInsight, type WhatIfRequest } from './SimulationInsight.tsx';
 import { ImpactPanel } from './ImpactPanel.tsx';
+import { PlayerComparison } from './PlayerComparison.tsx';
 import { useProject, useStore, useT, type T } from '../context.tsx';
 import type { DictKey } from '../i18n.ts';
 import { canonical, type PlayerType, type ProjectDoc } from '../model/project.ts';
@@ -59,10 +60,12 @@ export function SimulationPage() {
   const player = p.players.find((x) => x.id === p.ui.simPlayerId) ?? p.players[0]!;
   const playerIssues = validateOptions(model, player);
   const r = results?.[player.id] ?? null;
+  const view = p.ui.simView ?? 'individual';
+  const compare = view === 'compare';
 
   return (
     <>
-      <Heading title={t('page.simulation')} desc={t('sim.desc', { player: player.name, x: num(effectiveMultiplier(model, player), 6), strategy: t(`strategy.${player.strategy.type}` as DictKey) })}>
+      <Heading title={t('page.simulation')} desc={compare ? t('sim.descCompare') : t('sim.desc', { player: player.name, x: num(effectiveMultiplier(model, player), 6), strategy: t(`strategy.${player.strategy.type}` as DictKey) })}>
         <label className="check">
           <input
             type="checkbox"
@@ -91,7 +94,17 @@ export function SimulationPage() {
 
       <div className="toolbar between">
         <div className="row wrap-row">
-          {p.players.length > 1 && (
+          <Seg<'individual' | 'compare'>
+            ariaLabel={t('sim.view')}
+            value={view}
+            testId="sim-view"
+            options={[
+              { value: 'individual', label: t('sim.view.individual'), icon: 'chart' },
+              { value: 'compare', label: t('sim.view.compare'), icon: 'compare' },
+            ]}
+            onChange={(v) => store.setUi({ simView: v })}
+          />
+          {!compare && p.players.length > 1 && (
             <Seg
               ariaLabel={t('sim.player')}
               value={player.id}
@@ -132,14 +145,13 @@ export function SimulationPage() {
         lang={lang}
         invalidModel={issues.all.length > 0 ? issues.all.map((i) => issueText(i, t, model)) : null}
         details={[...issues.all, ...playerIssues].map(issueDetail)}
-        playerIssue={playerIssues[0] ? issueText(playerIssues[0], t, model) : null}
+        playerIssue={!compare && playerIssues[0] ? issueText(playerIssues[0], t, model) : null}
         error={sim.status === 'error' ? sim.error : null}
-        result={r}
+        result={compare ? null : r}
         onEconomy={() => store.setPage('economy')}
       />
 
-      {r && <PlayerResult project={p} player={player} result={r} prec={prec} stale={outdated} />}
-      {results && p.players.length > 1 && <Comparison project={p} results={results} prec={prec} />}
+      {compare ? <PlayerComparison project={p} results={results} stale={outdated} prec={prec} /> : r && <PlayerResult project={p} player={player} result={r} prec={prec} stale={outdated} />}
     </>
   );
 }
@@ -423,72 +435,6 @@ function PlayerResult({ project, player, result: r, prec, stale }: { project: Pr
           </div>
         </section>
       </div>
-    </div>
-  );
-}
-
-function Comparison({ project, results, prec }: { project: ProjectDoc; results: Record<string, SimulationResult>; prec: Precision }) {
-  const { t, lang } = useT();
-  const rows = project.players.map((pl, i) => ({ pl, r: results[pl.id] ?? null, color: SERIES[i % SERIES.length]! }));
-  return (
-    <div className="stack compare-block" data-testid="sim-compare">
-      <PanelHead title={t('sim.compare')} />
-      <section className="panel clip-children">
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{t('sim.player')}</th>
-                <th className="l">{t('players.strategy')}</th>
-                <th>{t('players.multiplier')}</th>
-                <th className="c">{t('sim.status')}</th>
-                <th>{t('sim.firstRebirth')}</th>
-                <th>{t('sim.goalTime')}</th>
-                <th>{t('sim.maxWait')}</th>
-                <th>{t('sim.purchases')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ pl, r, color }) => (
-                <tr key={pl.id}>
-                  <td>
-                    <span className="row">
-                      <span className="swatch" style={{ background: color }} />
-                      {pl.name}
-                    </span>
-                  </td>
-                  <td className="l">{t(`strategy.${pl.strategy.type}` as DictKey)}</td>
-                  <td>×{num(effectiveMultiplier(project.model, pl), 6)}</td>
-                  <td className="c">
-                    {r ? (
-                      <span className={`tag ${r.summary.goalReached ? 'ok' : r.summary.endReason === 'time-limit' || r.summary.endReason === 'no-income' ? 'warn' : 'err'}`}>
-                        {t(`reason.${r.summary.endReason}` as DictKey)}
-                      </span>
-                    ) : (
-                      <span className="tag err">{t('sim.playerInvalidShort')}</span>
-                    )}
-                  </td>
-                  <td>{secs(r?.summary.rebirths[0]?.endTime ?? null, lang, prec)}</td>
-                  <td>{secs(r?.summary.goalReached ? r.summary.totalSeconds : null, lang, prec)}</td>
-                  <td>{secs(r && r.summary.eventCount > 0 ? Math.max(r.summary.waits.maxPurchaseWaitSeconds, r.summary.waits.maxRebirthWaitSeconds) : null, lang, prec)}</td>
-                  <td>{r ? num(r.summary.purchaseCount, 0) : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section className="panel">
-        <PanelHead title={t('sim.compareChart')} />
-        <IncomeChart
-          testId="compare-chart"
-          series={rows.filter((x) => x.r).map((x) => ({ key: x.pl.id, name: x.pl.name, points: x.r!.incomeSeries ?? [], color: x.color }))}
-          xLabel={t('sim.time')}
-          yLabel={t('unitCps')}
-          unit={unitSuffix(t('unitCps'))}
-          xUnit={unitSuffix(t('sec'))}
-        />
-      </section>
     </div>
   );
 }

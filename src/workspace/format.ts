@@ -70,15 +70,20 @@ export function money(x: number | null | undefined, unit: string): string {
   return withUnit(num(x), unit);
 }
 
+/** Negative numbers use the minus sign (−, U+2212) everywhere on screen, matching the hand-written differences. */
+export function minus(s: string): string {
+  return s.replace(/^-/, '\u2212');
+}
+
 export function pct(x: number | null | undefined): string {
   if (x === null || x === undefined || !Number.isFinite(x)) return '—';
   const s = fmt(2).format(x * 100);
-  return `${x > 0 ? '+' : ''}${s}%`;
+  return `${x > 0 ? '+' : ''}${minus(s)}%`;
 }
 
 export function signed(x: number | null | undefined, maxFrac = 2): string {
   if (x === null || x === undefined || !Number.isFinite(x)) return '—';
-  return `${x > 0 ? '+' : ''}${num(x, maxFrac)}`;
+  return `${x > 0 ? '+' : ''}${minus(num(x, maxFrac))}`;
 }
 
 /** Relative change (after − before) / |before|; null when undefined. */
@@ -103,5 +108,5 @@ export function duration(ms: number, lang: Lang): string {
 
 /** A signed difference with its unit; times keep two decimals ("+10.00초"), other values are trimmed. */
 export function signedDelta(d: number, unit: string, isTime: boolean): string {
-  return isTime ? `${d >= 0 ? '+' : ''}${secsValue(d, 2)}${unit}` : signed(d, 2);
+  return isTime ? `${d >= 0 ? '+' : ''}${minus(secsValue(d, 2))}${unit}` : signed(d, 2);
 }

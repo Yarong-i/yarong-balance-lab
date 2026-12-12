@@ -67,11 +67,11 @@ describe('simulation page (P2-C)', () => {
     await mount('simulation', (s) => {
       s.create('players', 'multi');
     });
-    await waitFor(() => expect(screen.getByTestId('sim-compare').textContent).toContain('수익 2배 패스'));
-    const rows = within(screen.getByTestId('sim-compare')).getAllByRole('row');
-    expect(rows).toHaveLength(3);
-    expect(rows[1]!.textContent).toContain('79.57');
-    expect(rows[2]!.textContent).toContain('39.78');
+    fireEvent.click(within(screen.getByTestId('sim-view')).getByText('플레이어 비교'));
+    await waitFor(() => expect(screen.getByTestId('compare-table').textContent).toContain('수익 2배 패스'));
+    const first = screen.getByTestId('compare-row-first');
+    expect(first.textContent).toContain('79.57');
+    expect(first.textContent).toContain('39.78');
   });
 });
 

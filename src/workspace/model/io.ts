@@ -162,6 +162,9 @@ export function importJson(text: string, lang: Lang, now = Date.now()): ImportRe
     if (typeof u['simAuto'] === 'boolean') ui.simAuto = u['simAuto'];
     if (Number.isInteger(u['simCycle']) && (u['simCycle'] as number) >= 0) ui.simCycle = u['simCycle'] as number;
     if (u['precision'] === 'full') ui.precision = 'full';
+    if (u['simView'] === 'compare') ui.simView = 'compare';
+    if (Array.isArray(u['compareIds']) && u['compareIds'].every((x) => typeof x === 'string')) ui.compareIds = [...(u['compareIds'] as string[])];
+    if (typeof u['compareBaseId'] === 'string') ui.compareBaseId = u['compareBaseId'];
   }
   ui.selectedFacilityId = model.facilities[0]?.id ?? null;
   ui.selectedPlayerId = ui.simPlayerId = pl.players[0]!.id;
