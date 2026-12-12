@@ -11,6 +11,7 @@ import { ProjectsPage } from './pages/ProjectsPage.tsx';
 import { EconomyPage } from './pages/economy/EconomyPage.tsx';
 import { PlayersPage } from './pages/PlayersPage.tsx';
 import { SimulationPage } from './pages/SimulationPage.tsx';
+import { OptimizerPage } from './pages/optimizer/OptimizerPage.tsx';
 
 export interface PageDef {
   id: PageId;
@@ -25,6 +26,7 @@ export const PAGE_DEFS: PageDef[] = [
   { id: 'economy', icon: 'network', group: 'workspace', render: () => <EconomyPage /> },
   { id: 'players', icon: 'users', group: 'workspace', render: () => <PlayersPage /> },
   { id: 'simulation', icon: 'chart', group: 'analysis', render: () => <SimulationPage /> },
+  { id: 'optimizer', icon: 'tune', group: 'analysis', render: () => <OptimizerPage /> },
 ];
 
 export function Workspace({ store }: { store: WorkspaceStore }) {

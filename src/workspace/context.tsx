@@ -1,11 +1,13 @@
 /** React bindings: store context, translations, toast. */
-import { createContext, useCallback, useContext, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DICTS, fill, type Dict, type DictKey } from './i18n.ts';
 import type { Lang, ProjectDoc } from './model/project.ts';
 import type { WorkspaceState, WorkspaceStore } from './store/workspaceStore.ts';
+import { OptimizerRunner, type RunnerState } from './store/optimizerRunner.ts';
 
 interface Ctx {
   store: WorkspaceStore;
+  runner: OptimizerRunner;
   toast: (msg: string, kind?: 'info' | 'err') => void;
 }
 
@@ -19,7 +21,9 @@ export function WorkspaceProvider({ store, children }: { store: WorkspaceStore; 
     setToast({ msg, kind, id: Date.now() });
     timer.current = setTimeout(() => setToast(null), kind === 'err' ? 5000 : 3200);
   }, []);
-  const value = useMemo(() => ({ store, toast }), [store, toast]);
+  const runner = useMemo(() => new OptimizerRunner(store), [store]);
+  useEffect(() => () => runner.dispose(), [runner]);
+  const value = useMemo(() => ({ store, runner, toast }), [store, runner, toast]);
   return (
     <WsContext.Provider value={value}>
       {children}
@@ -40,6 +44,12 @@ function useCtx(): Ctx {
 
 export function useStore(): WorkspaceStore {
   return useCtx().store;
+}
+
+export function useRunner(): { runner: OptimizerRunner; state: RunnerState } {
+  const { runner } = useCtx();
+  const state = useSyncExternalStore(runner.subscribe, runner.getState, runner.getState);
+  return { runner, state };
 }
 
 export function useToast() {

@@ -322,3 +322,39 @@ table.edit td, table.edit th { padding: 8px 7px; }
 .plan-table input { width: 72px; min-width: 0; }
 .plan-table td:nth-child(3) { width: 110px; }
 .plan-table td:last-child { width: 120px; }
+
+/* optimizer */
+.add-select { width: auto; max-width: 320px; padding: 7px 10px; }
+.var-label { max-width: 260px; }
+.locked-row td { opacity: 0.6; }
+.targets-table select { min-width: 110px; width: auto; text-align: left; }
+.metric-cell, .value-cell { flex-wrap: nowrap; }
+.value-cell input { width: 90px; }
+.metric-cell input { width: 54px; }
+.run-panel { position: sticky; top: calc(var(--bar-h) + 16px); }
+.plain-toggle { justify-content: flex-start; padding-left: 0; color: var(--c-accent-text); }
+.advanced { padding-left: 10px; border-left: 2px solid var(--c-line); }
+.progress.indeterminate > i { width: 30%; animation: indet 1.2s ease-in-out infinite; }
+@keyframes indet { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
+.banner { margin-bottom: 16px; }
+.summary-cards { margin-bottom: 16px; }
+ul.diag { margin: 0; padding-left: 18px; color: var(--c-amber); font-size: var(--fs-md); line-height: 1.8; }
+.targets-table select { min-width: 0; max-width: 190px; padding: 7px 6px; }
+.targets-table .value-cell input { width: 74px; }
+.targets-table .metric-cell input { width: 42px; }
+.targets-table td, .targets-table th { padding: 8px 5px; }
+.targets-table td input { width: 62px; min-width: 0; padding: 7px 6px; }
+.targets-table .value-cell input { width: 70px; }
+.targets-table select { max-width: 150px; font-size: var(--fs-md); }
+.targets-table td:first-child select { max-width: 112px; }
+.target-list { display: grid; }
+.target-item { padding: 14px var(--sp-5); border-top: var(--border); display: grid; gap: 10px; }
+.target-line { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.target-line.second { align-items: center; gap: 18px; }
+.mini { display: grid; gap: 4px; font-size: var(--fs-sm); color: var(--c-muted); min-width: 0; }
+.mini select { padding: 7px 8px; min-width: 110px; }
+.mini.grow { flex: 1 1 200px; }
+.mini.num input { width: 120px; padding: 7px 8px; }
+.mini.narrow input { width: 64px; padding: 7px 8px; }
+.mini.inline { display: flex; align-items: center; gap: 8px; }
+.mini.inline input { width: 72px; padding: 6px 8px; }
