@@ -2,7 +2,7 @@
 
 Yarong Balance Lab은 타이쿤·방치형 게임의 밸런스 설정값을 찾는 웹 도구입니다. 개발자가 성장 시간, 재화 수급, 환생 시간, 업그레이드 간격 같은 목표를 입력하면, 경제 시뮬레이션과 자동 최적화로 그 목표에 맞는 설정값을 탐색합니다. 설치나 회원가입 없이 쓸 수 있고, 한국어와 영어를 지원하는 오픈소스 프로그램을 목표로 합니다.
 
-> **현재 단계: P1.5.** P0 경제 시뮬레이션 엔진 위에 자동 밸런싱 엔진(완전 탐색, 무작위 탐색, 유전 알고리즘, 차분 진화)과 Web Worker 기반 검증 화면을 구현했습니다. P1.5에서 문헌 조사, 엔진 점검, 벤치마크 확장을 했습니다. 로그인, 클라우드 저장, 원격 배포는 아직 없습니다.
+> **현재 단계: P2.** P0 경제 시뮬레이션 엔진과 P1.5 자동 밸런싱 엔진 위에 작업 화면을 구현했습니다. 프로젝트 관리, 경제 구조 설계(노드·표 편집, 되돌리기), 플레이어 설정, 시뮬레이션, 자동 밸런싱(알고리즘 4종, Web Worker), 결과 비교(적용·적용 되돌리기·별도 프로젝트 저장)를 한국어와 영어로 제공하며, 프로젝트는 브라우저 IndexedDB에 자동 저장되고 JSON으로 내보내고 가져올 수 있습니다. 로그인, 클라우드 저장, 원격 배포는 아직 없습니다.
 
 ## 실행
 
@@ -11,7 +11,8 @@ Node.js 22 이상이 필요합니다.
 ```bash
 npm install
 npm run dev        # http://localhost:5173/
-npm test           # Vitest
+npm test           # Vitest (엔진, 최적화, 작업 화면 UI 테스트)
+node e2e/verify.mjs  # 브라우저 E2E 검증 (dev 서버 실행 중, Chrome 필요: CHROME=경로, BASE=URL)
 npm run typecheck  # 엔진(DOM 없음), 앱, 테스트를 각각 타입 검사
 npm run bench      # P0 요약 모드 성능 측정 (순수 Node)
 npm run bench:opt  # P1 무작위 탐색 vs 유전 알고리즘 비교 (시드 20개)
@@ -43,7 +44,14 @@ src/optimizer/       P1 자동 밸런싱. 순수 TypeScript이며 P0 엔진의 s
   diagnostics.ts     추천 설정 진단 (경계값, 무력화된 설비 등)
   presets.ts         독립 검산용 검증 문제 1~4
 src/workers/         Web Worker와 클라이언트 (runId로 이전 실행 격리, terminate로 취소)
-src/App.tsx, src/ui/ 검증 화면: 시뮬레이션 탭과 자동 밸런싱 탭 (한국어/영어)
+src/workspace/        P2 작업 화면 (src/main.tsx가 렌더링)
+  model/             프로젝트 문서, 편집 함수, 되돌리기 기록, JSON 입출력, 최적화 문제 구성
+  store/             작업 공간 상태, IndexedDB 저장소, 최적화 실행기
+  pages/             프로젝트, 경제 구조, 플레이어, 시뮬레이션, 자동 밸런싱, 결과 비교
+  ui/                공용 컨트롤, 아이콘, 차트
+  i18n.ts            한국어/영어 문구
+src/App.tsx, src/ui/ P1 검증 화면 (더 이상 제공하지 않으며 기존 테스트용으로 유지)
+e2e/verify.mjs       Playwright 브라우저 검증과 3개 해상도 스크린샷 (e2e/shots/, 커밋 제외)
 tests/               Vitest
 bench/benchmark.ts   P0 성능 측정
 bench/optimizer-compare.ts  P1 알고리즘 비교
@@ -56,6 +64,7 @@ docs/OPTIMIZER_REPORT.md P1 독립 검산 결과, 알고리즘 비교, 브라우
 docs/REFERENCES.md       P1.5 문헌 및 공개 코드 조사
 docs/ALGORITHM_REVIEW.md P1.5 엔진 점검, DE 설계, 권고
 docs/BENCHMARK_RESULTS.md P1.5 벤치마크 결과와 재현 방법
+docs/WORKSPACE.md        P2 작업 화면: 메뉴, 저장, 적용 규칙, 디자인 차이
 ```
 
 `tsconfig.engine.json`(엔진과 최적화 모듈)은 `lib: ["ES2022"]`만 사용합니다. 따라서 엔진 코드에서 DOM API를 쓰면 타입 검사가 실패합니다.

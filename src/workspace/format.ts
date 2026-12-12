@@ -75,3 +75,8 @@ export function duration(ms: number, lang: Lang): string {
   const s = ms / 1000;
   return lang === 'ko' ? `${s.toFixed(1)}초` : `${s.toFixed(1)} s`;
 }
+
+/** A signed difference with its unit; times keep two decimals ("+10.00초"), other values are trimmed. */
+export function signedDelta(d: number, unit: string, isTime: boolean): string {
+  return isTime ? `${d >= 0 ? '+' : ''}${secsValue(d, 2)}${unit}` : signed(d, 2);
+}

@@ -8,3 +8,6 @@ coverage/
 # design mockup: reference only, never committed or deployed
 Yarong-Balance-Lab-Workspace.html
 *.tsbuildinfo
+
+# e2e screenshots
+e2e/shots/

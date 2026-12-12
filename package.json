@@ -2,7 +2,7 @@
   "name": "yarong-balance-lab",
   "private": true,
   "version": "0.1.0",
-  "description": "Economy simulation and balancing lab for tycoon / idle games (P0: simulation engine).",
+  "description": "Economy simulation and balancing lab for tycoon / idle games.",
   "type": "module",
   "engines": {
     "node": ">=22"

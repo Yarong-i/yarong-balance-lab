@@ -6,7 +6,7 @@ import type { DictKey } from '../../i18n.ts';
 import { buildProblem, countCombinations, runStatus } from '../../model/problem.ts';
 import { modelIssues } from '../../issues.ts';
 import { metricLabel, metricUnit, varLabel, varUnit } from '../../labels.ts';
-import { num, signed } from '../../format.ts';
+import { num, signed, signedDelta } from '../../format.ts';
 import { Btn, Heading, Metric } from '../../ui/controls.tsx';
 import { ResultPanel } from './ResultPanel.tsx';
 import { RunPanel } from './RunPanel.tsx';
@@ -128,7 +128,7 @@ function SummaryCards() {
         label={tg ? `${t('opt.after')} · ${metricLabel(tg.metric, model, t)}` : t('opt.after')}
         value={val(b)}
         unit={unit}
-        detail={o?.status === 'ok' && b?.status === 'ok' ? t('opt.vsOriginal', { d: signed(b.value! - o.value!, 2) }) : t(`state.${r.outcome}` as DictKey)}
+        detail={o?.status === 'ok' && b?.status === 'ok' ? t('opt.vsOriginal', { d: signedDelta(b.value! - o.value!, unit, unit === t('sec')) }) : t(`state.${r.outcome}` as DictKey)}
         testId="card-after"
       />
       <Metric
