@@ -75,6 +75,12 @@ export interface UiState {
   showAdvanced: boolean;
   /** Candidate key selected on the comparison page (null = best). */
   compareKey: string | null;
+  /** Simulation page: re-run automatically after edits. */
+  simAuto: boolean;
+  /** Simulation page: rebirth cycle shown in the timeline (0 = all). */
+  simCycle: number;
+  /** Displayed precision of seconds. */
+  precision: 2 | 'full';
 }
 
 export interface ProjectDoc {
@@ -152,6 +158,9 @@ export function defaultUi(): UiState {
     simPlayerId: null,
     showAdvanced: false,
     compareKey: null,
+    simAuto: true,
+    simCycle: 1,
+    precision: 2,
   };
 }
 

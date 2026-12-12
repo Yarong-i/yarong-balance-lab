@@ -299,3 +299,26 @@ table.edit th .help .tip { bottom: auto; top: calc(100% + 8px); }
 table.edit input, table.edit select { min-width: 58px; }
 table.edit input.text { min-width: 96px; }
 table.edit td, table.edit th { padding: 8px 7px; }
+
+/* players & simulation */
+.player-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-4); margin-bottom: var(--sp-4); }
+.player-grid .select-card .large { font-size: 26px; }
+.card-meta b { color: var(--c-text); font-weight: 600; }
+.card-meta b.na { color: var(--c-muted); }
+.plan-path { font-size: var(--fs-md); }
+.plan-table table.edit td { border-top: 0; border-bottom: var(--border); }
+.plan-table select { min-width: 140px; }
+.toolbar { margin: -6px 0 16px; }
+.status-stack { margin-bottom: 14px; gap: 10px; }
+.wrap > .note { margin-bottom: 14px; }
+.is-stale { opacity: 0.55; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.tip-v { margin-left: auto; padding-left: 12px; color: var(--c-text); }
+.compare-block { margin-top: 26px; }
+.stack > .panel-head { padding-left: 0; padding-right: 0; padding-bottom: 0; }
+.plan-title { margin-top: 6px; }
+.plan-table td:first-child { width: 28px; }
+.plan-table select { width: 100%; text-align: left; }
+.plan-table input { width: 72px; min-width: 0; }
+.plan-table td:nth-child(3) { width: 110px; }
+.plan-table td:last-child { width: 120px; }

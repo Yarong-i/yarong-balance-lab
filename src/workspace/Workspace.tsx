@@ -9,6 +9,8 @@ import { Icon, type IconName } from './ui/Icon.tsx';
 import { Seg } from './ui/controls.tsx';
 import { ProjectsPage } from './pages/ProjectsPage.tsx';
 import { EconomyPage } from './pages/economy/EconomyPage.tsx';
+import { PlayersPage } from './pages/PlayersPage.tsx';
+import { SimulationPage } from './pages/SimulationPage.tsx';
 
 export interface PageDef {
   id: PageId;
@@ -21,6 +23,8 @@ export interface PageDef {
 export const PAGE_DEFS: PageDef[] = [
   { id: 'projects', icon: 'folder', group: 'workspace', render: () => <ProjectsPage /> },
   { id: 'economy', icon: 'network', group: 'workspace', render: () => <EconomyPage /> },
+  { id: 'players', icon: 'users', group: 'workspace', render: () => <PlayersPage /> },
+  { id: 'simulation', icon: 'chart', group: 'analysis', render: () => <SimulationPage /> },
 ];
 
 export function Workspace({ store }: { store: WorkspaceStore }) {

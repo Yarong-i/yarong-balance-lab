@@ -149,6 +149,9 @@ export function importJson(text: string, lang: Lang, now = Date.now()): ImportRe
     if (PAGES.includes(u['page'] as never)) ui.page = u['page'] as ProjectDoc['ui']['page'];
     if (u['editorMode'] === 'table') ui.editorMode = 'table';
     if (typeof u['showAdvanced'] === 'boolean') ui.showAdvanced = u['showAdvanced'];
+    if (typeof u['simAuto'] === 'boolean') ui.simAuto = u['simAuto'];
+    if (Number.isInteger(u['simCycle']) && (u['simCycle'] as number) >= 0) ui.simCycle = u['simCycle'] as number;
+    if (u['precision'] === 'full') ui.precision = 'full';
   }
   ui.selectedFacilityId = model.facilities[0]?.id ?? null;
   ui.selectedPlayerId = ui.simPlayerId = pl.players[0]!.id;

@@ -9,6 +9,7 @@ import { canRedo, canUndo, commit, createHistory, redo, undo, type History } fro
 import {
   contentOf,
   createProject,
+  defaultUi,
   duplicateProject,
   type Lang,
   type PageId,
@@ -86,7 +87,10 @@ export class WorkspaceStore {
     try {
       const { projects, meta } = await this.storage.loadAll();
       const lang = meta?.lang ?? this.state.lang;
-      let list = projects.filter((p) => p && typeof p.id === 'string').sort((a, b) => a.createdAt - b.createdAt);
+      let list = projects
+        .filter((p) => p && typeof p.id === 'string')
+        .map((p) => ({ ...p, ui: { ...defaultUi(), ...p.ui } }))
+        .sort((a, b) => a.createdAt - b.createdAt);
       let currentId = meta?.currentId && list.some((p) => p.id === meta.currentId) ? meta.currentId : (list[0]?.id ?? null);
       if (list.length === 0) {
         const p = createProject('scrap', lang, undefined, this.now());
