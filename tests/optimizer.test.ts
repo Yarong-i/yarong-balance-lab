@@ -122,6 +122,7 @@ describe('evaluation function', () => {
       totalLoss: 0,
       changeDistance: 0,
       changedCount: 0,
+      computationError: false,
       ...o,
     });
     const c = (key: string, o: Partial<Evaluation>): CandidateResult => ({ key, genes: [], values: [], evaluation: ev(o) });
@@ -247,9 +248,9 @@ describe('check 2 — five variables', () => {
     expect(zero.some((c) => c.values.every((v, i) => v === known[i]))).toBe(true);
   });
 
-  for (const algorithm of ['random', 'genetic'] as const) {
+  for (const algorithm of ['random', 'genetic', 'differential'] as const) {
     it(`${algorithm}: budget, grid and range respected; reproducible; labelled as searched best`, () => {
-      const settings = { algorithm, seed: 11, maxEvaluations: 600, genetic: { generations: 1000, patience: 0 } };
+      const settings = { algorithm, seed: 11, maxEvaluations: 600, genetic: { generations: 1000, patience: 0 }, differential: { generations: 1000, patience: 0 } };
       const a = runOptimization(V2, settings);
       const b = runOptimization(V2, settings);
       expect(strip(a)).toEqual(strip(b));
@@ -322,7 +323,7 @@ describe('limits, cancellation, infeasibility and player types', () => {
   });
 
   it('check 3 — impossible targets are never reported as met', () => {
-    for (const algorithm of ['exhaustive', 'random', 'genetic'] as const) {
+    for (const algorithm of ['exhaustive', 'random', 'genetic', 'differential'] as const) {
       const r = runOptimization(V3, { algorithm, seed: 5 });
       expect(r.outcome).toBe('infeasible-targets');
       expect(r.conflicts[0]!.code).toBe('empty-interval');

@@ -2,7 +2,7 @@
 
 Yarong Balance Lab은 타이쿤·방치형 게임의 밸런스 설정값을 찾는 웹 도구입니다. 개발자가 성장 시간, 재화 수급, 환생 시간, 업그레이드 간격 같은 목표를 입력하면, 경제 시뮬레이션과 자동 최적화로 그 목표에 맞는 설정값을 탐색합니다. 설치나 회원가입 없이 쓸 수 있고, 한국어와 영어를 지원하는 오픈소스 프로그램을 목표로 합니다.
 
-> **현재 단계: P1.** P0 경제 시뮬레이션 엔진 위에 자동 밸런싱 엔진(완전 탐색, 무작위 탐색, 유전 알고리즘)과 Web Worker 기반 검증 화면을 구현했습니다. 로그인, 클라우드 저장, 원격 배포는 아직 없습니다.
+> **현재 단계: P1.5.** P0 경제 시뮬레이션 엔진 위에 자동 밸런싱 엔진(완전 탐색, 무작위 탐색, 유전 알고리즘, 차분 진화)과 Web Worker 기반 검증 화면을 구현했습니다. P1.5에서 문헌 조사, 엔진 점검, 벤치마크 확장을 했습니다. 로그인, 클라우드 저장, 원격 배포는 아직 없습니다.
 
 ## 실행
 
@@ -15,6 +15,8 @@ npm test           # Vitest
 npm run typecheck  # 엔진(DOM 없음), 앱, 테스트를 각각 타입 검사
 npm run bench      # P0 요약 모드 성능 측정 (순수 Node)
 npm run bench:opt  # P1 무작위 탐색 vs 유전 알고리즘 비교 (시드 20개)
+npm run bench:tune   # P1.5 GA·DE 하이퍼파라미터 조정 (조정용 문제만)
+npm run bench:study  # P1.5 최종 비교 (평가용 문제 13개, 시드 30개)
 npm run build      # dist/ 생성 (상대 경로 기반이라 GitHub Pages 하위 경로에서도 동작)
 ```
 
@@ -37,16 +39,23 @@ src/optimizer/       P1 자동 밸런싱. 순수 TypeScript이며 P0 엔진의 s
   problem.ts         문제 검증, 사전 목표 충돌 검출
   evaluate.ts        정규화 오차, 가중 손실, 벌점, 후보 우선순위
   optimizer.ts       완전 탐색, 무작위 탐색, 유전 알고리즘, 캐시, 진행률·취소
+  de.ts              차분 진화 (DE/rand/1/bin, 정수 격자 처리)
+  diagnostics.ts     추천 설정 진단 (경계값, 무력화된 설비 등)
   presets.ts         독립 검산용 검증 문제 1~4
 src/workers/         Web Worker와 클라이언트 (runId로 이전 실행 격리, terminate로 취소)
 src/App.tsx, src/ui/ 검증 화면: 시뮬레이션 탭과 자동 밸런싱 탭 (한국어/영어)
 tests/               Vitest
 bench/benchmark.ts   P0 성능 측정
 bench/optimizer-compare.ts  P1 알고리즘 비교
+bench/problems.ts    P1.5 벤치마크 문제 (조정용 2개, 평가용 13개)
+bench/tune.ts, bench/study.ts  P1.5 조정 및 최종 비교
 docs/ENGINE_SPEC.md  계산 규칙, 단위, 전략 규칙, 동률 처리
 docs/BENCHMARK.md    P0 성능 측정 기록
 docs/OPTIMIZER_SPEC.md   P1 평가 함수, 알고리즘, 판정 규칙
 docs/OPTIMIZER_REPORT.md P1 독립 검산 결과, 알고리즘 비교, 브라우저 검증
+docs/REFERENCES.md       P1.5 문헌 및 공개 코드 조사
+docs/ALGORITHM_REVIEW.md P1.5 엔진 점검, DE 설계, 권고
+docs/BENCHMARK_RESULTS.md P1.5 벤치마크 결과와 재현 방법
 ```
 
 `tsconfig.engine.json`(엔진과 최적화 모듈)은 `lib: ["ES2022"]`만 사용합니다. 따라서 엔진 코드에서 DOM API를 쓰면 타입 검사가 실패합니다.
@@ -72,7 +81,7 @@ console.log(result.summary.endReason, result.summary.totalSeconds);
 import { runOptimization, OPTIMIZATION_PRESETS } from './src/optimizer/index.ts';
 
 const problem = OPTIMIZATION_PRESETS[0].problem;                  // 검증 1: 분류기 가격 하나만 변경
-const r = runOptimization(problem, { algorithm: 'exhaustive' });  // 'random' | 'genetic', seed, maxEvaluations …
+const r = runOptimization(problem, { algorithm: 'exhaustive' });  // 'random' | 'genetic' | 'differential', seed, maxEvaluations …
 console.log(r.outcome, r.changes);                                // optimal-in-space, sorter.baseCost 480 → 720
 ```
 

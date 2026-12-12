@@ -183,7 +183,7 @@ export function OptimizerTab({ lang }: { lang: Lang }) {
         <label>
           {d.algorithm}
           <select value={algorithm} onChange={(e) => setAlgorithm(e.target.value as AlgorithmType)} disabled={running}>
-            {(['exhaustive', 'random', 'genetic'] as const).map((a) => (
+            {(['exhaustive', 'random', 'genetic', 'differential'] as const).map((a) => (
               <option key={a} value={a}>{d[`algo.${a}`]}</option>
             ))}
           </select>
@@ -383,6 +383,7 @@ export function ResultView({ r, problem, d, lang }: { r: OptimizationResult; pro
           <tr><th>{d.combinations}</th><td>{r.totalCombinations.toLocaleString()}</td></tr>
           <tr><th>{d.evaluations}</th><td data-testid="evaluations">{r.evaluations.toLocaleString()}</td></tr>
           <tr><th>{d.cacheHits}</th><td>{r.cacheHits.toLocaleString()} ({d.dupRatio} {(dup * 100).toFixed(1)}%)</td></tr>
+          <tr><th>{d.errorEvals}</th><td>{r.errorEvaluations.toLocaleString()}</td></tr>
           <tr><th>{d.elapsed}</th><td>{fmtNum(r.elapsedMs, 1)} ms</td></tr>
           <tr><th>{d.reproduce}</th><td>{r.seed} ({r.algorithm})</td></tr>
           {r.best && <tr><th>{d.loss} / {d.reqLoss}</th><td>{fmtNum(r.best.evaluation.totalLoss, 8)} / {fmtNum(r.best.evaluation.requiredLoss, 8)}</td></tr>}
@@ -403,6 +404,15 @@ export function ResultView({ r, problem, d, lang }: { r: OptimizationResult; pro
               ))}
             </tbody>
           </table>
+
+          <h2>{d.diagTitle}</h2>
+          <ul className="plain" data-testid="diagnostics">
+            {r.diagnostics.atBoundary.length > 0 && <li>{d.diagBoundary}: {r.diagnostics.atBoundary.join(', ')}</li>}
+            {r.diagnostics.inertFacilities.length > 0 && <li>{d.diagInert}: {r.diagnostics.inertFacilities.join(', ')}</li>}
+            {r.diagnostics.neverPurchased.length > 0 && <li>{d.diagNever}: {r.diagnostics.neverPurchased.map((x) => `${x.scenarioId}/${x.facilityId}`).join(', ')}</li>}
+            {r.diagnostics.noPaybackBeforeGoal.length > 0 && <li>{d.diagPayback}: {r.diagnostics.noPaybackBeforeGoal.map((x) => `${x.scenarioId}/${x.facilityId}`).join(', ')}</li>}
+            {Object.values(r.diagnostics).every((v) => v.length === 0) && <li>{d.diagNone}</li>}
+          </ul>
 
           <h2>{d.targetResults}</h2>
           <table>

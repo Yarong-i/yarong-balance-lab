@@ -43,6 +43,8 @@ export interface Scenario {
   /** Replaces base.incomeMultiplier for this scenario (player income multiplier). */
   incomeMultiplier?: number;
   seed?: number;
+  /** Engine event cap for this scenario (default: engine default). Hitting it counts as a computation error. */
+  maxEvents?: number;
 }
 
 export type MetricRef =
@@ -90,7 +92,7 @@ export interface OptimizationProblem {
 // Settings
 // ---------------------------------------------------------------------------
 
-export type AlgorithmType = 'exhaustive' | 'random' | 'genetic';
+export type AlgorithmType = 'exhaustive' | 'random' | 'genetic' | 'differential';
 
 export interface GeneticSettings {
   populationSize: number;
@@ -103,6 +105,23 @@ export interface GeneticSettings {
   mutationRate?: number;
   /** Stop after this many generations without improvement of the best candidate. 0 = never. */
   patience: number;
+  /** Re-mutate children that duplicate an evaluated candidate or a sibling (duplicate elimination). */
+  avoidDuplicates: boolean;
+}
+
+/** Differential Evolution, DE/rand/1/bin (Storn & Price 1997) on continuous index positions. */
+export interface DifferentialSettings {
+  /** NP, ≥ 4. */
+  populationSize: number;
+  /** Mutation factor F (Storn & Price: 0.5 is a good first choice). */
+  F: number;
+  /** Crossover rate CR ∈ [0, 1]. */
+  CR: number;
+  generations: number;
+  /** Stop after this many generations without improvement. 0 = never. */
+  patience: number;
+  /** Accept a trial that ties with its target (Storn & Price use strict improvement: false). */
+  acceptEqual: boolean;
 }
 
 export interface OptimizerSettings {
@@ -113,6 +132,7 @@ export interface OptimizerSettings {
   /** Exhaustive search refuses to run above this many combinations. Default 100,000. */
   maxCombinations?: number;
   genetic?: Partial<GeneticSettings>;
+  differential?: Partial<DifferentialSettings>;
   /** Progress callback cadence in evaluations (random / exhaustive). Default 200. */
   progressEvery?: number;
 }
@@ -128,7 +148,7 @@ export type TargetStatus =
   | 'missing'
   /** Run did not reach targetRebirths (time limit, no income …): metric not trusted. */
   | 'incomplete-run'
-  /** Simulation failed (invalid model, overflow, non-finite value). */
+  /** Simulation failed or was cut off by the engine (invalid model, overflow, event cap, non-finite value). */
   | 'error';
 
 export interface TargetResult {
@@ -160,6 +180,8 @@ export interface Evaluation {
   /** Σ |value − original| / (max − min) over enabled variables. */
   changeDistance: number;
   changedCount: number;
+  /** true when any scenario failed to compute (the true value of this candidate is unknown). */
+  computationError: boolean;
 }
 
 export interface CandidateResult {
@@ -196,6 +218,8 @@ export type Outcome =
   | 'not-found'
   /** Every combination evaluated and none meets the required targets. */
   | 'infeasible-in-space'
+  /** Every combination evaluated, none meets the required targets, but some candidates could not be computed: no proof either way. */
+  | 'inconclusive'
   /** Required targets contradict each other: impossible for ANY settings (detected before search). */
   | 'infeasible-targets'
   /** Nothing evaluated (blocked / invalid). */
@@ -235,12 +259,33 @@ export interface OptimizationProgress {
   best: CandidateResult | null;
 }
 
+/** Best-so-far improvement, recorded every time the best candidate changes. */
+export interface ImprovementPoint {
+  evaluations: number;
+  totalLoss: number;
+  requiredLoss: number;
+  requiredSatisfied: boolean;
+  allSatisfied: boolean;
+}
+
+/** Warnings about the recommended settings that the loss cannot see. */
+export interface CandidateDiagnostics {
+  /** Enabled variables whose recommended value sits on min or max: the range may be cutting the search off. */
+  atBoundary: string[];
+  /** Facilities that add income in the original but add nothing (flat 0, multiplier 1) in the recommendation. */
+  inertFacilities: string[];
+  /** Facilities never bought in a scenario that reached its goal. */
+  neverPurchased: Array<{ scenarioId: string; facilityId: string }>;
+  /** Facilities whose first purchase does not pay back before the scenario ends. */
+  noPaybackBeforeGoal: Array<{ scenarioId: string; facilityId: string; paybackSeconds: number; totalSeconds: number }>;
+}
+
 export interface OptimizationResult {
   algorithm: AlgorithmType;
   seed: number;
   terminationReason: TerminationReason;
   outcome: Outcome;
-  /** true only when every combination was evaluated. Otherwise the best is a "searched best candidate". */
+  /** true only when every combination was evaluated without computation errors. Otherwise the best is a "searched best candidate". */
   proven: boolean;
   issues: ValidationIssue[];
   conflicts: TargetConflict[];
@@ -259,6 +304,10 @@ export interface OptimizationResult {
   /** Model with the best candidate applied (original model is never mutated). */
   bestModel: EconomyModel | null;
   changes: VariableChange[];
+  /** Distinct candidates whose simulation failed (counted in evaluations). */
+  errorEvaluations: number;
+  diagnostics: CandidateDiagnostics;
+  improvements: ImprovementPoint[];
   /** Up to 5 distinct best candidates, best first. */
   top: CandidateResult[];
   history: HistoryPoint[];

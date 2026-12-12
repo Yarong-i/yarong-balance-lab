@@ -15,6 +15,8 @@ export {
   INCOMPLETE_BASE,
   ERROR_PENALTY,
   FLOAT_TOLERANCE,
+  quantizeLoss,
+  LOSS_SIGNIFICANT_DIGITS,
 } from './evaluate.ts';
 export { applyValues, buildDomain, readValue, variableLabel, MAX_DOMAIN_SIZE } from './variables.ts';
 export {
@@ -25,4 +27,6 @@ export {
   DEFAULT_RANDOM_BUDGET,
   type RunHooks,
 } from './optimizer.ts';
+export { DEFAULT_DIFFERENTIAL, runDifferentialEvolution } from './de.ts';
 export { OPTIMIZATION_PRESETS, V2_KNOWN, type OptimizationPreset } from './presets.ts';
+export { diagnoseCandidate } from './diagnostics.ts';

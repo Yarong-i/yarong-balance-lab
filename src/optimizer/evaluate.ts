@@ -24,6 +24,13 @@ export const ERROR_PENALTY = 3e6;
 /** Distances within this relative float tolerance of the bound count as 0 (satisfied). */
 export const FLOAT_TOLERANCE = 1e-9;
 
+/**
+ * End reasons that mean the ENGINE could not finish the computation, so the
+ * candidate's true behaviour is unknown (as opposed to time-limit / no-income,
+ * which are genuine properties of the economy).
+ */
+const COMPUTATION_ERRORS = new Set<string>(['invalid-config', 'numeric-overflow', 'event-limit']);
+
 export function readMetric(summary: SimulationSummary, m: MetricRef): number | null {
   switch (m.kind) {
     case 'rebirthCycleTime':
@@ -91,7 +98,12 @@ export function evaluateModel(
     if (!used.has(s.id)) continue;
     let summary: SimulationSummary | null = null;
     try {
-      const r = simulate(scenarioModel(model, s.incomeMultiplier), { strategy: s.strategy, seed: s.seed, recordMode: 'summary' });
+      const r = simulate(scenarioModel(model, s.incomeMultiplier), {
+        strategy: s.strategy,
+        seed: s.seed,
+        recordMode: 'summary',
+        ...(s.maxEvents !== undefined ? { maxEvents: s.maxEvents } : {}),
+      });
       summary = r.summary;
     } catch {
       summary = null;
@@ -107,7 +119,7 @@ export function evaluateModel(
 
   const targets: TargetResult[] = problem.targets.map((t) => {
     const s = summaries.get(t.scenarioId) ?? null;
-    if (!s || s.endReason === 'invalid-config' || s.endReason === 'numeric-overflow') {
+    if (!s || COMPUTATION_ERRORS.has(s.endReason)) {
       return { targetId: t.id, status: 'error', value: null, distance: null, normalizedError: ERROR_PENALTY, satisfied: false };
     }
     if (!s.goalReached) {
@@ -151,6 +163,7 @@ export function evaluateModel(
     totalLoss: weightedLoss(targets, problem.targets),
     changeDistance: change.changeDistance,
     changedCount: change.changedCount,
+    computationError: targets.some((r) => r.status === 'error') || scenarios.some((s) => COMPUTATION_ERRORS.has(s.endReason)),
   };
 }
 
@@ -162,13 +175,27 @@ export function evaluateModel(
  *   4. smaller change from the original (normalised distance, then number of changed variables)
  *   5. candidate key (deterministic final tie-break)
  * When every target is met, losses are exactly 0, so step 4 picks the smallest change.
+ * Losses are compared after rounding to LOSS_SIGNIFICANT_DIGITS significant
+ * digits, so float noise in the last bits cannot override steps 4–5
+ * (audit: such near-ties occur among real check-2 candidates).
  */
+export const LOSS_SIGNIFICANT_DIGITS = 10;
+export function quantizeLoss(x: number): number {
+  return x === 0 || !Number.isFinite(x) ? x : Number(x.toPrecision(LOSS_SIGNIFICANT_DIGITS));
+}
+
 export function compareCandidates(a: CandidateResult, b: CandidateResult): number {
   const ea = a.evaluation;
   const eb = b.evaluation;
   if (ea.requiredSatisfied !== eb.requiredSatisfied) return ea.requiredSatisfied ? -1 : 1;
-  if (!ea.requiredSatisfied && ea.requiredLoss !== eb.requiredLoss) return ea.requiredLoss - eb.requiredLoss;
-  if (ea.totalLoss !== eb.totalLoss) return ea.totalLoss - eb.totalLoss;
+  if (!ea.requiredSatisfied) {
+    const ra = quantizeLoss(ea.requiredLoss);
+    const rb = quantizeLoss(eb.requiredLoss);
+    if (ra !== rb) return ra - rb;
+  }
+  const ta = quantizeLoss(ea.totalLoss);
+  const tb = quantizeLoss(eb.totalLoss);
+  if (ta !== tb) return ta - tb;
   if (ea.changeDistance !== eb.changeDistance) return ea.changeDistance - eb.changeDistance;
   if (ea.changedCount !== eb.changedCount) return ea.changedCount - eb.changedCount;
   return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;

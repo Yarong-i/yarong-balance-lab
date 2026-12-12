@@ -1,4 +1,7 @@
 import { createRng, normalizeSeed, type EconomyModel } from '../engine/index.ts';
+import { randomGenes, recordHistory, type AlgoContext } from './algo-context.ts';
+import { runDifferentialEvolution } from './de.ts';
+import { diagnoseCandidate, emptyDiagnostics } from './diagnostics.ts';
 import { compareCandidates, evaluateModel } from './evaluate.ts';
 import { detectConflicts, validateProblem } from './problem.ts';
 import type {
@@ -6,6 +9,7 @@ import type {
   CandidateResult,
   GeneticSettings,
   HistoryPoint,
+  ImprovementPoint,
   OptimizationProblem,
   OptimizationProgress,
   OptimizationResult,
@@ -24,7 +28,10 @@ export const DEFAULT_GENETIC: GeneticSettings = {
   tournamentSize: 3,
   crossoverRate: 0.9,
   patience: 20,
+  avoidDuplicates: false,
 };
+/** Re-mutation attempts per child when avoidDuplicates is on. */
+const MAX_DUPLICATE_RETRIES = 20;
 export const DEFAULT_MAX_COMBINATIONS = 100_000;
 export const DEFAULT_RANDOM_BUDGET = 2_000;
 const TOP_N = 5;
@@ -106,7 +113,10 @@ export class Evaluator {
   readonly cache = new Map<string, CandidateResult>();
   evaluations = 0;
   cacheHits = 0;
+  /** Distinct candidates whose simulation failed or was cut off by the engine. */
+  errorEvaluations = 0;
   best: CandidateResult | null = null;
+  readonly improvements: ImprovementPoint[] = [];
   readonly space: SearchSpace;
   readonly maxEvaluations: number;
   readonly shouldStop: () => boolean;
@@ -133,7 +143,17 @@ export class Evaluator {
     const result: CandidateResult = { key, genes: g, values: this.space.values(g), evaluation };
     this.cache.set(key, result);
     this.evaluations++;
-    if (!this.best || compareCandidates(result, this.best) < 0) this.best = result;
+    if (evaluation.computationError) this.errorEvaluations++;
+    if (!this.best || compareCandidates(result, this.best) < 0) {
+      this.best = result;
+      this.improvements.push({
+        evaluations: this.evaluations,
+        totalLoss: evaluation.totalLoss,
+        requiredLoss: evaluation.requiredLoss,
+        requiredSatisfied: evaluation.requiredSatisfied,
+        allSatisfied: evaluation.allSatisfied,
+      });
+    }
     return result;
   }
 }
@@ -141,31 +161,6 @@ export class Evaluator {
 // ---------------------------------------------------------------------------
 // Algorithms
 // ---------------------------------------------------------------------------
-
-interface AlgoContext {
-  space: SearchSpace;
-  ev: Evaluator;
-  rng: () => number;
-  history: HistoryPoint[];
-  progress: (iteration: number, doneWork: number, plannedWork: number | null) => void;
-  settings: OptimizerSettings;
-}
-
-function recordHistory(ctx: AlgoContext, iteration: number): void {
-  const b = ctx.ev.best;
-  if (!b) return;
-  ctx.history.push({
-    iteration,
-    evaluations: ctx.ev.evaluations,
-    bestTotalLoss: b.evaluation.totalLoss,
-    bestRequiredLoss: b.evaluation.requiredLoss,
-    bestRequiredSatisfied: b.evaluation.requiredSatisfied,
-  });
-}
-
-function randomGenes(ctx: AlgoContext): number[] {
-  return ctx.space.domains.map((d) => Math.floor(ctx.rng() * d.length));
-}
 
 /** A. Exhaustive: odometer over every combination of every domain. */
 function runExhaustive(ctx: AlgoContext): TerminationReason {
@@ -253,6 +248,17 @@ function runGenetic(ctx: AlgoContext): TerminationReason {
     }
   };
 
+  /** Changes exactly one gene that has more than one allowed value. */
+  const forceMutate = (genes: number[]): void => {
+    const free = space.domains.map((d, i) => (d.length > 1 ? i : -1)).filter((i) => i >= 0);
+    if (free.length === 0) return;
+    const i = free[Math.floor(rng() * free.length)]!;
+    const size = space.domains[i]!.length;
+    let v = Math.floor(rng() * (size - 1));
+    if (v >= genes[i]!) v++; // a different value
+    genes[i] = v;
+  };
+
   // Generation 0: the original configuration + random individuals.
   let population: number[][] = [space.originalGenes.slice()];
   while (population.length < pop) population.push(randomGenes(ctx));
@@ -264,6 +270,7 @@ function runGenetic(ctx: AlgoContext): TerminationReason {
   let stall = 0;
   for (let gen = 1; gen <= gs.generations; gen++) {
     const next: number[][] = ranked.slice(0, elite).map((c) => c.genes.slice());
+    const nextKeys = new Set(next.map((g) => g.join(',')));
     while (next.length < pop) {
       const p1 = tournament(ranked);
       let child: number[];
@@ -274,6 +281,16 @@ function runGenetic(ctx: AlgoContext): TerminationReason {
         child = p1.genes.slice();
       }
       mutate(child);
+      if (gs.avoidDuplicates) {
+        // Duplicate elimination (cf. pymoo's default eliminate_duplicates): a child that
+        // was already evaluated or is already in the next generation is re-mutated.
+        let tries = 0;
+        while ((ev.cache.has(child.join(',')) || nextKeys.has(child.join(','))) && tries < MAX_DUPLICATE_RETRIES) {
+          forceMutate(child);
+          tries++;
+        }
+        nextKeys.add(child.join(','));
+      }
       next.push(child);
     }
     population = next;
@@ -318,6 +335,9 @@ function emptyResult(
     evaluations: 0,
     cacheHits: 0,
     candidateRequests: 0,
+    errorEvaluations: 0,
+    diagnostics: emptyDiagnostics(),
+    improvements: [],
     elapsedMs: 0,
     original: null,
     best: null,
@@ -393,7 +413,8 @@ export function runOptimization(
     original = ev.evaluate(space.originalGenes);
     if (algorithm === 'exhaustive') reason = runExhaustive(ctx);
     else if (algorithm === 'random') reason = runRandom(ctx);
-    else reason = runGenetic(ctx);
+    else if (algorithm === 'genetic') reason = runGenetic(ctx);
+    else reason = runDifferentialEvolution(ctx);
   } catch (e) {
     if (e instanceof BudgetExhausted) reason = 'budget-exhausted';
     else if (e instanceof Cancelled) reason = 'cancelled';
@@ -404,8 +425,10 @@ export function runOptimization(
   }
 
   const best = ev.best;
-  // Proven when every combination of the search space has been evaluated (any algorithm).
-  const proven = reason !== 'cancelled' && ev.evaluations === space.totalCombinations;
+  // Proven only when every combination was evaluated (any algorithm) AND every
+  // candidate could be computed: a failed candidate's true value is unknown.
+  const spaceCovered = reason !== 'cancelled' && ev.evaluations === space.totalCombinations;
+  const proven = spaceCovered && ev.errorEvaluations === 0;
   const top = [...ev.cache.values()].sort(compareCandidates).slice(0, TOP_N);
   const changes: VariableChange[] = best
     ? space.specs.map((s, i) => ({
@@ -421,7 +444,7 @@ export function runOptimization(
     algorithm,
     seed,
     terminationReason: reason,
-    outcome: classify(best, proven, conflicts.length > 0),
+    outcome: classify(best, proven, spaceCovered, conflicts.length > 0),
     proven,
     issues: [],
     conflicts,
@@ -430,6 +453,9 @@ export function runOptimization(
     evaluations: ev.evaluations,
     cacheHits: ev.cacheHits,
     candidateRequests: ev.evaluations + ev.cacheHits,
+    errorEvaluations: ev.errorEvaluations,
+    diagnostics: best ? diagnoseCandidate(problem, space, best) : emptyDiagnostics(),
+    improvements: ev.improvements,
     elapsedMs: now() - t0,
     original,
     best,
@@ -440,11 +466,13 @@ export function runOptimization(
   };
 }
 
-function classify(best: CandidateResult | null, proven: boolean, hasConflicts: boolean): Outcome {
+function classify(best: CandidateResult | null, proven: boolean, spaceCovered: boolean, hasConflicts: boolean): Outcome {
   if (hasConflicts) return 'infeasible-targets';
   if (!best) return 'none';
   const e = best.evaluation;
   if (proven) return e.requiredSatisfied ? 'optimal-in-space' : 'infeasible-in-space';
+  // Whole space seen, but some candidates failed to compute: no proof either way.
+  if (spaceCovered && !e.requiredSatisfied) return 'inconclusive';
   if (e.allSatisfied) return 'targets-met';
   if (e.requiredSatisfied) return 'best-found';
   return 'not-found';

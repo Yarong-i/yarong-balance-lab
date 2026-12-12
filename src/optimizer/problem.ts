@@ -85,6 +85,9 @@ export function validateProblem(p: OptimizationProblem): ValidationIssue[] {
     if (!s.id) add(`${path}.id`, 'empty-id', 'Scenario id must not be empty.');
     else if (scenarioIds.has(s.id)) add(`${path}.id`, 'duplicate-id', `Duplicate scenario id "${s.id}".`);
     scenarioIds.add(s.id);
+    if (s.maxEvents !== undefined && !(Number.isInteger(s.maxEvents) && s.maxEvents >= 1)) {
+      add(`${path}.maxEvents`, 'out-of-range', 'maxEvents must be an integer ≥ 1.');
+    }
     if (s.incomeMultiplier !== undefined && !(isNum(s.incomeMultiplier) && s.incomeMultiplier > 0)) {
       add(`${path}.incomeMultiplier`, 'out-of-range', 'incomeMultiplier must be > 0.');
     }
