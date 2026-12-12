@@ -1,28 +1,18 @@
 // @vitest-environment jsdom
+import './dom-setup.ts';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { Workspace } from '../src/workspace/Workspace.tsx';
 import { MemoryStorage } from '../src/workspace/store/storage.ts';
 import { WorkspaceStore } from '../src/workspace/store/workspaceStore.ts';
 
-beforeAll(() => {
-  // React Flow needs these browser APIs.
-  globalThis.ResizeObserver ??= class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  } as unknown as typeof ResizeObserver;
-  (globalThis as { DOMMatrixReadOnly?: unknown }).DOMMatrixReadOnly ??= class {
-    m22 = 1;
-    constructor() {}
-  };
-});
 afterEach(() => cleanup());
 
 async function mountEconomy(mode: 'node' | 'table' = 'table') {
   const store = new WorkspaceStore(new MemoryStorage(), { lang: 'ko' });
   render(<Workspace store={store} />);
   await screen.findByTestId('workspace');
+  await waitFor(() => expect(store.getState().ready && store.current !== null).toBe(true));
   act(() => {
     store.setPage('economy');
     store.setUi({ editorMode: mode });

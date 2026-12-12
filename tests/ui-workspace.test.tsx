@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import './dom-setup.ts';
 import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -15,6 +16,7 @@ async function mount(storage: ProjectStorage = new MemoryStorage(), lang: 'ko' |
   const store = new WorkspaceStore(storage, { lang });
   render(<Workspace store={store} />);
   await screen.findByTestId('workspace');
+  await waitFor(() => expect(store.getState().ready && store.current !== null).toBe(true));
   return store;
 }
 

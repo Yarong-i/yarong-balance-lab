@@ -187,13 +187,16 @@ export class WorkspaceStore {
   select(id: string): void {
     const p = this.state.projects.find((x) => x.id === id);
     if (!p) return;
-    this.set({ currentId: id, page: p.ui.page === 'projects' ? 'economy' : p.ui.page });
+    // Switching projects keeps the page the user is on (each project still restores its own selection etc.).
+    this.set({ currentId: id });
+    if (p.ui.page !== this.state.page) this.replaceProject({ ...p, ui: { ...p.ui, page: this.state.page } });
     this.touchMeta();
   }
 
   create(template: TemplateId, name: string): ProjectDoc {
     const p = createProject(template, this.state.lang, name, this.now());
-    this.set({ projects: [...this.state.projects, p], currentId: p.id, page: 'economy' });
+    p.ui.page = this.state.page;
+    this.set({ projects: [...this.state.projects, p], currentId: p.id });
     this.dirty.add(p.id);
     this.touchMeta();
     return p;
@@ -203,6 +206,7 @@ export class WorkspaceStore {
     const src = this.state.projects.find((x) => x.id === id);
     if (!src) return null;
     const p = duplicateProject(src, name, this.now());
+    p.ui = { ...p.ui, page: this.state.page };
     this.set({ projects: [...this.state.projects, p], currentId: p.id });
     this.dirty.add(p.id);
     this.touchMeta();
@@ -240,7 +244,9 @@ export class WorkspaceStore {
     const exists = this.state.projects.some((x) => x.id === doc.id);
     const projects = exists ? this.state.projects.map((x) => (x.id === doc.id ? doc : x)) : [...this.state.projects, doc];
     this.histories.delete(doc.id);
-    this.set({ projects, currentId: doc.id, page: 'economy' });
+    doc = { ...doc, ui: { ...doc.ui, page: this.state.page } };
+    const list = projects.map((x) => (x.id === doc.id ? doc : x));
+    this.set({ projects: list, currentId: doc.id });
     this.dirty.add(doc.id);
     this.touchMeta();
     return doc;
