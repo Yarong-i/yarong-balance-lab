@@ -1,0 +1,66 @@
+# Yarong Balance Lab
+
+Yarong Balance Lab은 타이쿤·방치형 게임의 밸런스 설정값을 찾는 웹 도구입니다. 개발자가 성장 시간, 재화 수급, 환생 시간, 업그레이드 간격 같은 목표를 입력하면, 경제 시뮬레이션과 자동 최적화로 그 목표에 맞는 설정값을 탐색합니다. 설치나 회원가입 없이 쓸 수 있고, 한국어와 영어를 지원하는 오픈소스 프로그램을 목표로 합니다.
+
+> **현재 단계: P0.** 경제 시뮬레이션 엔진과 최소 검증 화면까지 구현했습니다. 자동 최적화, 로그인, 클라우드 저장, 원격 배포는 아직 없습니다.
+
+## 실행
+
+Node.js 22 이상이 필요합니다.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173/
+npm test           # Vitest
+npm run typecheck  # 엔진(DOM 없음), 앱, 테스트를 각각 타입 검사
+npm run bench      # 요약 모드 성능 측정 (순수 Node)
+npm run build      # dist/ 생성 (상대 경로 기반이라 GitHub Pages 하위 경로에서도 동작)
+```
+
+## 구조
+
+```text
+src/engine/          순수 TypeScript 엔진. React·DOM·Node API에 의존하지 않음
+  types.ts           모델, 옵션, 결과 타입과 단위 정의
+  formulas.ts        가격, 배율, 수익, 환생 공식
+  validation.ts      구조·범위·순환 선행 조건·오버플로 검증
+  serialization.ts   JSON 직렬화와 복원 (키 순서 고정)
+  compiled.ts        인덱스 기반 모델 뷰, 구매 가능 여부 판정
+  strategies.ts      구매 전략 A, B, C, D(보조)
+  simulator.ts       이벤트 기반 시뮬레이터
+  rng.ts             시드 기반 PRNG (Mulberry32)
+  examples.ts        가상 예제 모델 2종
+src/App.tsx, src/ui/ 최소 검증 화면 (한국어/영어)
+tests/               Vitest
+bench/benchmark.ts   성능 측정
+docs/ENGINE_SPEC.md  계산 규칙, 단위, 전략 규칙, 동률 처리
+docs/BENCHMARK.md    성능 측정 기록
+```
+
+`tsconfig.engine.json`은 `lib: ["ES2022"]`만 사용합니다. 따라서 엔진 코드에서 DOM API를 쓰면 타입 검사가 실패합니다.
+
+## 엔진 사용 예
+
+```ts
+import { simulate, scrapInspiredExample } from './src/engine/index.ts';
+
+const result = simulate(scrapInspiredExample.model, {
+  strategy: { type: 'efficiency' },   // 'cheapest' | 'efficiency' | 'ordered' | 'random'
+  recordMode: 'summary',              // 'detailed'면 timeline과 incomeSeries도 기록
+  seed: 1,
+});
+console.log(result.summary.endReason, result.summary.totalSeconds);
+```
+
+계산 규칙은 [docs/ENGINE_SPEC.md](docs/ENGINE_SPEC.md)를 참고하세요.
+
+## 예제 모델
+
+두 예제 모두 가상 모델이며, 실제 게임의 규칙이나 수치를 재현하지 않습니다.
+
+- **폐품 공장 구조 참고 가상 예제** (`scrap-inspired`): 순차 해금되는 1회성 설비와 고정 환생 비용 구조만 참고했습니다. 설비 생산량은 임의로 정한 값입니다.
+- **분기형 가상 타이쿤** (`branching-tycoon`): 구매 전략에 따라 결과가 달라지도록 설계한 모델입니다.
+
+## 라이선스
+
+아직 정하지 않았습니다. 공개 전에 결정할 예정입니다.
