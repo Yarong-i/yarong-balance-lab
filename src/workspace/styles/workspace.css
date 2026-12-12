@@ -450,3 +450,35 @@ tr.selectable { cursor: pointer; }
 .whatif-order { display: grid; gap: 2px; line-height: 1.6; overflow-wrap: anywhere; }
 tr.flash td { background: var(--c-accent-softer); box-shadow: inset 0 1px 0 var(--c-accent), inset 0 -1px 0 var(--c-accent); transition: background 0.3s; }
 tr:focus { outline: none; }
+
+/* P3.2: price impact — controls, diverging impact bars (sooner ← | → later), results without a comparable time */
+.impact-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 18px; }
+.impact-form > .label { min-width: 0; }
+.impact-form select { min-width: 200px; max-width: 100%; }
+.impact-percent { width: 96px; }
+.impact-percent input { width: 100%; }
+.impact-progress { display: flex; align-items: center; gap: 10px; }
+.impact-progress progress { width: min(320px, 60%); height: 8px; accent-color: var(--c-accent); }
+.impact-result { display: grid; gap: 8px; }
+.impact-result > .stack { gap: 8px; }
+.impact-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.impact-name .tag { font-size: var(--fs-xs); }
+.impact-table td, .impact-table th { white-space: nowrap; }
+.impact-delta.faster { color: var(--c-accent); }
+.impact-delta.slower { color: var(--c-amber); }
+.impact-delta.same { color: var(--c-muted); }
+.impact-bar-head { min-width: 180px; }
+.impact-legend { display: flex; justify-content: space-between; gap: 8px; font-weight: 500; }
+.impact-legend .faster { color: var(--c-accent); }
+.impact-legend .slower { color: var(--c-amber); }
+.impact-bar-cell { width: 22%; min-width: 180px; }
+.impact-bar { position: relative; height: 12px; }
+.impact-bar .axis { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--c-line-strong); }
+.impact-bar .impact-fill { position: absolute; top: 1px; height: 10px; min-width: 2px; }
+.impact-bar .impact-fill.faster { background: var(--c-accent); border-radius: 4px 0 0 4px; }
+.impact-bar .impact-fill.slower { background: var(--c-amber); border-radius: 0 4px 4px 0; }
+.impact-other h3 { margin: 6px 0; font-size: var(--fs-md); }
+.impact-other ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.impact-other li { display: grid; grid-template-columns: minmax(160px, 0.8fr) minmax(0, 2fr) auto; align-items: center; gap: 4px 12px; padding: 8px 10px; border: var(--border); border-radius: var(--r-btn); line-height: 1.5; }
+.impact-other li > .tech-details { grid-column: 1 / -1; }
+@media (max-width: 1100px) { .impact-other li { grid-template-columns: minmax(0, 1fr); } }

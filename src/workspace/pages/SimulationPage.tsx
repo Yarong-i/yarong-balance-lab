@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { validateOptions, type EconomyModel, type SimulationResult } from '../../engine/index.ts';
 import { cycleOf, cyclesOf, type CycleEvent } from '../analysis.ts';
-import { SimulationInsight } from './SimulationInsight.tsx';
+import { SimulationInsight, type WhatIfRequest } from './SimulationInsight.tsx';
+import { ImpactPanel } from './ImpactPanel.tsx';
 import { useProject, useStore, useT, type T } from '../context.tsx';
 import type { DictKey } from '../i18n.ts';
 import { canonical, type PlayerType, type ProjectDoc } from '../model/project.ts';
@@ -16,6 +17,12 @@ import { IncomeChart, SERIES, StepChart } from '../ui/charts.tsx';
 import { FACILITY_ICONS } from './economy/FlowEditor.tsx';
 
 const MAX_ROWS = 500;
+
+/**
+ * Manually started runs (auto-recalculation off), kept for this browser session by project, so leaving the page and
+ * coming back shows the same result (marked outdated when the settings changed since). Never shared across projects.
+ */
+const manualRuns = new Map<string, RunSpec>();
 
 interface RunSpec {
   key: string;
@@ -34,7 +41,13 @@ export function SimulationPage() {
 
   const currentKey = issues.all.length === 0 ? canonical([model, p.players]) : null;
   const current: RunSpec | null = currentKey ? { key: currentKey, model, players: p.players } : null;
-  const [manual, setManual] = useState<RunSpec | null>(null);
+  const [, bump] = useState(0);
+  const manual = manualRuns.get(p.id) ?? null;
+  const setManual = (r: RunSpec | null) => {
+    if (r) manualRuns.set(p.id, r);
+    else manualRuns.delete(p.id);
+    bump((n) => n + 1);
+  };
   const spec = auto ? current : manual;
   const sim = useSimBatch(spec?.key ?? null, () =>
     spec!.players.filter((x) => validateOptions(spec!.model, x).length === 0).map((x) => ({ key: x.id, ...playerSimInput(spec!.model, x, 'detailed') })),
@@ -195,6 +208,7 @@ function PlayerResult({ project, player, result: r, prec, stale }: { project: Pr
   const incomplete = (c: number) => c > s.rebirthCount;
   // "Show in event log": the row of the event is scrolled into view, focused and briefly highlighted.
   const [flash, setFlash] = useState<number | null>(null);
+  const [whatIf, setWhatIf] = useState<WhatIfRequest | null>(null);
   useEffect(() => {
     if (flash === null) return;
     const row = document.getElementById(`ev-${flash}`);
@@ -255,7 +269,10 @@ function PlayerResult({ project, player, result: r, prec, stale }: { project: Pr
         prec={prec}
         onCycle={(v) => store.setUi({ simCycle: v })}
         onJump={jump}
+        request={whatIf}
       />
+
+      <ImpactPanel project={project} player={player} prec={prec} onDetail={(facilityId, price) => setWhatIf((w) => ({ facilityId, price, nonce: (w?.nonce ?? 0) + 1 }))} />
 
       <PanelHead title={t('sim.cycles')}>
         {cycleIds.length > 0 && (

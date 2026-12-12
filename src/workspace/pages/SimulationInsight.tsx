@@ -2,7 +2,7 @@
  * "Where was the longest wait?" (P3): the one sentence that matters first, the calculation on demand,
  * payback before the next rebirth, and a one-price what-if run on a copy of the model.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SimulationResult } from '../../engine/index.ts';
 import { useT } from '../context.tsx';
 import type { DictKey } from '../i18n.ts';
@@ -11,10 +11,18 @@ import { playerSimInput } from '../model/problem.ts';
 import { compareTrial, longestWait, paybackRows, spanOf, withFirstPrice, type CycleEvent, type PaybackRow } from '../analysis.ts';
 import { money, num, secs, type Precision } from '../format.ts';
 import { useSimBatch } from '../useSim.ts';
+import { ERROR_REASONS } from '../impact.ts';
 import { Btn, NumberField, Seg, TechDetails } from '../ui/controls.tsx';
 
 /** Purchases shown per order line in the what-if result. */
 const ORDER_SHOWN = 8;
+
+/** Sent by "Details" in the price-impact table; nonce makes a repeated request run again. */
+export interface WhatIfRequest {
+  facilityId: string;
+  price: number;
+  nonce: number;
+}
 
 interface TrialSpec {
   key: string;
@@ -35,6 +43,8 @@ export function SimulationInsight(props: {
   prec: Precision;
   onCycle: (c: number) => void;
   onJump: (e: CycleEvent) => void;
+  /** A facility and price sent from the price-impact table: shown and checked here. */
+  request?: WhatIfRequest | null;
 }) {
   const { t, lang } = useT();
   const { project, player, result: r, cycle, prec } = props;
@@ -179,13 +189,13 @@ export function SimulationInsight(props: {
           {!model.rebirth.resetFacilities && <p className="small muted">{t('insight.pay.keep')}</p>}
         </details>
 
-        <WhatIf project={project} player={player} defaultFacility={wait?.event.type === 'purchase' ? wait.event.facilityId : null} prec={prec} />
+        <WhatIf project={project} player={player} defaultFacility={wait?.event.type === 'purchase' ? wait.event.facilityId : null} prec={prec} request={props.request ?? null} />
       </div>
     </section>
   );
 }
 
-function WhatIf({ project, player, defaultFacility, prec }: { project: ProjectDoc; player: PlayerType; defaultFacility: string | null; prec: Precision }) {
+function WhatIf({ project, player, defaultFacility, prec, request }: { project: ProjectDoc; player: PlayerType; defaultFacility: string | null; prec: Precision; request: WhatIfRequest | null }) {
   const { t, lang } = useT();
   const model = project.model;
   const buyable = model.facilities.filter((f) => f.purchasable);
@@ -196,6 +206,19 @@ function WhatIf({ project, player, defaultFacility, prec }: { project: ProjectDo
   const price = facilityId !== null && facilityId in prices ? prices[facilityId]! : (facility?.baseCost ?? null);
   const [spec, setSpec] = useState<TrialSpec | null>(null);
   const baseKey = canonical([model, player]);
+  const box = useRef<HTMLDivElement>(null);
+
+  // A request from the price-impact table: pick the facility, fill in the tested price, run it and bring it into view.
+  useEffect(() => {
+    if (!request) return;
+    const f = model.facilities.find((x) => x.id === request.facilityId);
+    if (!f) return;
+    setPicked(f.id);
+    setPrices((m) => ({ ...m, [f.id]: request.price }));
+    setSpec({ key: canonical([baseKey, f.id, request.price, request.nonce]), baseKey, facilityId: f.id, price: request.price, originalPrice: f.baseCost });
+    box.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request?.nonce]);
 
   const sim = useSimBatch(
     spec?.key ?? null,
@@ -214,7 +237,7 @@ function WhatIf({ project, player, defaultFacility, prec }: { project: ProjectDo
   const base = done ? sim.batch.results['base'] : undefined;
   const trial = done ? sim.batch.results['trial'] : undefined;
   const cmp = base && trial ? compareTrial(base, trial, spec!.facilityId) : null;
-  const failed = done && (!base || !trial || trial.summary.endReason === 'invalid-config');
+  const failed = done && (!base || !trial || ERROR_REASONS.includes(trial.summary.endReason) || ERROR_REASONS.includes(base.summary.endReason));
   const s = (x: number | null) => secs(x, lang, prec);
   const nameOf = (id: string) => model.facilities.find((f) => f.id === id)?.name ?? id;
   const unit = t('unitC');
@@ -253,7 +276,7 @@ function WhatIf({ project, player, defaultFacility, prec }: { project: ProjectDo
   const delta = (a: number | null, b: number | null) => (a !== null && b !== null ? `${b - a > 0 ? '+' : b - a < 0 ? '−' : '±'}${s(Math.abs(b - a))}` : '—');
 
   return (
-    <div className="whatif" data-testid="whatif">
+    <div className="whatif" data-testid="whatif" ref={box}>
       <h3>{t('whatif.title')}</h3>
       <p className="small muted">{t('whatif.desc')}</p>
       <div className="whatif-form">

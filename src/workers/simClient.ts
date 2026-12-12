@@ -6,6 +6,7 @@
  */
 import { simulate, type SimulationResult } from '../engine/index.ts';
 import type { SimJob, SimRequest, SimResponse } from './simulation.worker.ts';
+import { trimResult } from './trim.ts';
 
 export type { SimJob };
 export type SimBatch = { results: Record<string, SimulationResult>; elapsedMs: number };
@@ -21,7 +22,7 @@ export class SimChannel {
     if (typeof Worker === 'undefined') {
       const t0 = Date.now();
       const results: Record<string, SimulationResult> = {};
-      for (const j of jobs) results[j.key] = simulate(j.model, j.options);
+      for (const j of jobs) results[j.key] = trimResult(simulate(j.model, j.options), j.trim);
       return Promise.resolve({ results, elapsedMs: Date.now() - t0 });
     }
     if (this.busy && this.worker) {
