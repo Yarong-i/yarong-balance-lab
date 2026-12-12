@@ -5,6 +5,7 @@ import { useT, type T } from '../../context.tsx';
 import type { DictKey } from '../../i18n.ts';
 import type { StoredRun } from '../../model/project.ts';
 import { candidatesOf } from '../../model/problem.ts';
+import { conflictText, problemIssue } from '../../issues.ts';
 import { conditionText, metricLabel, metricUnit, varLabel, varUnit } from '../../labels.ts';
 import { dateTime, duration, num } from '../../format.ts';
 import { PanelHead } from '../../ui/controls.tsx';
@@ -48,6 +49,7 @@ export function ResultPanel({ run }: { run: StoredRun }) {
   const names = new Map(model.facilities.map((f) => [f.id, f.name]));
   const pName = (id: string) => players.find((p) => p.id === id)?.name ?? id;
   const d = r.diagnostics;
+  const ctx = { model, variables: run.problem.variables, targets: run.problem.targets, players };
 
   return (
     <div className="stack" data-testid="opt-result">
@@ -70,7 +72,7 @@ export function ResultPanel({ run }: { run: StoredRun }) {
             <strong>{t('opt.conflicts')}</strong>
             <ul>
               {r.conflicts.map((c, i) => (
-                <li key={i}>{c.message}</li>
+                <li key={i}>{conflictText(c, ctx, t)}</li>
               ))}
             </ul>
           </div>
@@ -79,11 +81,14 @@ export function ResultPanel({ run }: { run: StoredRun }) {
           <div className="note err">
             <strong>{t('opt.issues')}</strong>
             <ul>
-              {r.issues.map((c, i) => (
-                <li key={i}>
-                  <span className="mono">{c.path}</span> — {c.message}
-                </li>
-              ))}
+              {r.issues.map((c, i) => {
+                const x = problemIssue(c, ctx, t);
+                return (
+                  <li key={i}>
+                    <strong>{x.label}</strong>: {x.text}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}

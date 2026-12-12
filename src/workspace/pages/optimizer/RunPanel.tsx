@@ -1,11 +1,11 @@
-/** Run conditions: combinations, budget, recommended algorithm, advanced settings, run / stop / progress. */
+/** Run conditions. Basic: combinations, the automatically chosen method, run / stop / progress. Advanced: method, budget, seed, GA/DE, scoring. */
 import { useEffect, useState } from 'react';
 import { DEFAULT_RANDOM_BUDGET, type AlgorithmType, type DifferentialSettings, type GeneticSettings } from '../../../optimizer/index.ts';
 import { useRunner, useStore, useT } from '../../context.tsx';
 import type { DictKey } from '../../i18n.ts';
 import { setOptimizer } from '../../model/edit.ts';
 import type { ProjectDoc } from '../../model/project.ts';
-import { recommendAlgorithm } from '../../model/problem.ts';
+import { effectiveAlgorithm, recommendAlgorithm } from '../../model/problem.ts';
 import { duration, num } from '../../format.ts';
 import { Btn, Help, NumberField, type NumRule } from '../../ui/controls.tsx';
 
@@ -34,7 +34,8 @@ export function RunPanel({ project, combos, blocked }: { project: ProjectDoc; co
   const { t, lang } = useT();
   const opt = project.optimizer;
   const advice = recommendAlgorithm(combos, opt.maxCombinations, opt.maxEvaluations);
-  const exhaustiveTooBig = opt.algorithm === 'exhaustive' && combos !== null && combos > opt.maxCombinations;
+  const algo = effectiveAlgorithm(opt, combos);
+  const exhaustiveTooBig = algo === 'exhaustive' && combos !== null && combos > opt.maxCombinations;
   const runningHere = state.status === 'running' && state.projectId === project.id;
   const runningElsewhere = state.status === 'running' && state.projectId !== project.id;
   const set = (patch: Partial<ProjectDoc['optimizer']>, k: string | null = null) => store.edit((c) => setOptimizer(c, patch), k);
@@ -49,49 +50,21 @@ export function RunPanel({ project, combos, blocked }: { project: ProjectDoc; co
 
   const pr = state.status === 'running' || state.status === 'cancelled' ? state.progress : null;
   const mine = state.status !== 'idle' && state.projectId === project.id;
-  const budgetPlaceholder = opt.algorithm === 'random' ? t('opt.budgetDefault', { v: num(DEFAULT_RANDOM_BUDGET, 0) }) : t('opt.budgetUnlimited');
+  const budgetPlaceholder = algo === 'random' ? t('opt.budgetDefault', { v: num(DEFAULT_RANDOM_BUDGET, 0) }) : t('opt.budgetUnlimited');
 
   return (
     <aside className="panel pad fields run-panel" data-testid="run-panel">
       <h2>{t('opt.run')}</h2>
       <div className="kv">
-        <span>{t('opt.combos')}</span>
+        <span>
+          {t('opt.combos')} <Help text={t('help.combos')} label={t('opt.combos')} />
+        </span>
         <b data-testid="combos">{combos === null ? t('opt.combosNA') : num(combos, 0)}</b>
       </div>
-      {advice && (
-        <div className="note" data-testid="recommend">
-          {t(`opt.recommend.${advice.reason}` as DictKey, { n: num(opt.maxCombinations, 0) })}
-          {advice.algorithm !== opt.algorithm && (
-            <div>
-              <Btn small kind="plain" icon="check" onClick={() => set({ algorithm: advice.algorithm })} testId="use-recommended">
-                {t('opt.useRecommended')} · {t(`algo.${advice.algorithm}` as DictKey)}
-              </Btn>
-            </div>
-          )}
-        </div>
-      )}
-      <label className="label">
-        {t('opt.algorithm')}
-        <select value={opt.algorithm} onChange={(e) => set({ algorithm: e.target.value as AlgorithmType })} data-testid="algorithm">
-          {ALGOS.map((a) => (
-            <option key={a} value={a}>
-              {t(`algo.${a}` as DictKey)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="field-hint">{t(`algo.desc.${opt.algorithm}` as DictKey)}</p>
-      {opt.algorithm !== 'exhaustive' && (
-        <NumberField
-          label={t('opt.budget')}
-          help={t('help.budget')}
-          value={opt.maxEvaluations}
-          placeholder={budgetPlaceholder}
-          rule={{ integer: true, min: 1, optional: true }}
-          onCommit={(v, k) => set({ maxEvaluations: v }, k)}
-          testId="budget"
-        />
-      )}
+      <div className="note" data-testid="recommend">
+        <strong data-testid="algo-in-use">{t('opt.autoUsing', { algo: t(`algo.plain.${algo}` as DictKey) })}</strong>
+        <div>{opt.autoAlgorithm && advice ? t(`opt.recommend.${advice.reason}` as DictKey, { n: num(opt.maxCombinations, 0) }) : t('opt.manualAlgo')}</div>
+      </div>
       {exhaustiveTooBig && <p className="note err">{t('opt.exhaustiveBlocked', { max: num(opt.maxCombinations, 0) })}</p>}
 
       <button type="button" className="btn small plain-toggle" aria-expanded={show} onClick={() => store.setUi({ showAdvanced: !show })} data-testid="advanced-toggle">
@@ -99,9 +72,48 @@ export function RunPanel({ project, combos, blocked }: { project: ProjectDoc; co
       </button>
       {show && (
         <div className="fields advanced" data-testid="advanced">
-          <NumberField label={t('opt.seed')} help={t('help.optSeed')} value={opt.seed} rule={{ integer: true, min: 0, max: 0xffffffff }} onCommit={(v, k) => v !== null && set({ seed: v }, k)} testId="opt-seed" />
-          <NumberField label={t('opt.maxComb')} value={opt.maxCombinations} rule={{ integer: true, min: 1 }} onCommit={(v, k) => v !== null && set({ maxCombinations: v }, k)} />
-          {opt.algorithm === 'genetic' && (
+          <label className="check">
+            <input type="checkbox" checked={opt.autoAlgorithm} onChange={(e) => set({ autoAlgorithm: e.target.checked })} data-testid="auto-algorithm" />
+            {t('opt.autoAlgo')}
+          </label>
+          <label className="label">
+            {t('opt.algorithm')}
+            <select value={algo} disabled={opt.autoAlgorithm} onChange={(e) => set({ algorithm: e.target.value as AlgorithmType })} data-testid="algorithm">
+              {ALGOS.map((a) => (
+                <option key={a} value={a}>
+                  {t(`algo.${a}` as DictKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="field-hint">{t(`algo.desc.${algo}` as DictKey)}</p>
+          {algo !== 'exhaustive' && (
+            <NumberField
+              label={t('opt.budget')}
+              help={t('help.budget')}
+              value={opt.maxEvaluations}
+              placeholder={budgetPlaceholder}
+              rule={{ integer: true, min: 1, optional: true }}
+              onCommit={(v, k) => set({ maxEvaluations: v }, k)}
+              testId="budget"
+            />
+          )}
+          <NumberField
+            label={t('opt.seed')}
+            help={t('help.optSeed')}
+            value={opt.seed}
+            rule={{ integer: true, min: 0, max: 0xffffffff }}
+            onCommit={(v, k) => v !== null && set({ seed: v }, k)}
+            testId="opt-seed"
+          />
+          <NumberField
+            label={t('opt.maxComb')}
+            help={t('help.maxComb')}
+            value={opt.maxCombinations}
+            rule={{ integer: true, min: 1 }}
+            onCommit={(v, k) => v !== null && set({ maxCombinations: v }, k)}
+          />
+          {algo === 'genetic' && (
             <>
               <strong>{t('opt.ga')}</strong>
               {GA_FIELDS.map((f) => (
@@ -124,7 +136,7 @@ export function RunPanel({ project, combos, blocked }: { project: ProjectDoc; co
               </label>
             </>
           )}
-          {opt.algorithm === 'differential' && (
+          {algo === 'differential' && (
             <>
               <strong>{t('opt.de')}</strong>
               {DE_FIELDS.map((f) => (
@@ -142,6 +154,10 @@ export function RunPanel({ project, combos, blocked }: { project: ProjectDoc; co
               </label>
             </>
           )}
+          <strong>{t('opt.scoring')}</strong>
+          <p className="field-hint">
+            <Help text={t('help.lossOrder')} label={t('opt.scoring')} /> {t('opt.lossNote')}
+          </p>
         </div>
       )}
 
@@ -189,9 +205,6 @@ export function RunPanel({ project, combos, blocked }: { project: ProjectDoc; co
         </div>
       )}
       {mine && state.status === 'error' && <p className="note err">{t('opt.error', { m: state.message })}</p>}
-      <p className="field-hint">
-        <Help text={t('help.lossOrder')} /> {t('opt.lossNote')}
-      </p>
     </aside>
   );
 }

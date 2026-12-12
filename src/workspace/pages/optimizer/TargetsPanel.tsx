@@ -6,6 +6,7 @@ import type { DictKey } from '../../i18n.ts';
 import { addTarget, removeTarget, updateTarget } from '../../model/edit.ts';
 import type { ProjectDoc } from '../../model/project.ts';
 import { metricUnit } from '../../labels.ts';
+import { problemIssue } from '../../issues.ts';
 import { Btn, Help, NumberField, PanelHead } from '../../ui/controls.tsx';
 
 const KINDS: MetricRef['kind'][] = ['rebirthCumulativeTime', 'rebirthCycleTime', 'goalTime', 'facilityFirstPurchase', 'maxPurchaseWait', 'maxRebirthWait', 'purchaseCount'];
@@ -31,6 +32,8 @@ export function TargetsPanel({ project, issues }: { project: ProjectDoc; issues:
   const targets = project.optimizer.targets;
   const rowIssues = (i: number) => issues.filter((x) => x.path === `targets[${i}]` || x.path.startsWith(`targets[${i}].`));
   const set = (id: string, patch: Partial<Target>, k: string | null = null) => store.edit((c) => updateTarget(c, id, patch), k);
+  const ctx = { model, variables: project.optimizer.variables, targets, players: project.players };
+  const advanced = project.ui.showAdvanced;
 
   return (
     <section className="panel clip-children" data-testid="targets">
@@ -74,7 +77,13 @@ export function TargetsPanel({ project, issues }: { project: ProjectDoc; issues:
                   {'rebirth' in m && (
                     <label className="mini narrow">
                       <span>{t('opt.t.n')}</span>
-                      <NumberField compact ariaLabel={t('opt.t.n')} value={m.rebirth} rule={{ integer: true, min: 1, max: model.base.targetRebirths }} onCommit={(v, k) => v !== null && set(tg.id, { metric: { ...m, rebirth: v } }, k)} />
+                      <NumberField
+                        compact
+                        ariaLabel={t('opt.t.n')}
+                        value={m.rebirth}
+                        rule={{ integer: true, min: 1, max: model.base.targetRebirths }}
+                        onCommit={(v, k) => v !== null && set(tg.id, { metric: { ...m, rebirth: v } }, k)}
+                      />
                     </label>
                   )}
                   {m.kind === 'facilityFirstPurchase' && (
@@ -103,11 +112,15 @@ export function TargetsPanel({ project, issues }: { project: ProjectDoc; issues:
                   {tg.type === 'range' ? (
                     <>
                       <label className="mini num">
-                        <span>{t('opt.t.min')} ({unit})</span>
+                        <span>
+                          {t('opt.t.min')} ({unit})
+                        </span>
                         <NumberField compact ariaLabel={t('opt.t.min')} value={tg.min ?? null} onCommit={(v, k) => v !== null && set(tg.id, { min: v }, k)} testId={`target-min-${i}`} />
                       </label>
                       <label className="mini num">
-                        <span>{t('opt.t.max')} ({unit})</span>
+                        <span>
+                          {t('opt.t.max')} ({unit})
+                        </span>
                         <NumberField compact ariaLabel={t('opt.t.max')} value={tg.max ?? null} onCommit={(v, k) => v !== null && set(tg.id, { max: v }, k)} testId={`target-max-${i}`} />
                       </label>
                     </>
@@ -124,7 +137,7 @@ export function TargetsPanel({ project, issues }: { project: ProjectDoc; issues:
                     <label className="mini narrow">
                       <span className="label-line">
                         ± {t('opt.t.tol')}
-                        <Help text={t('help.tolerance')} />
+                        <Help text={t('help.tolerance')} label={t('opt.t.tol')} />
                       </span>
                       <NumberField compact ariaLabel={t('opt.t.tol')} value={tg.tolerance ?? 0} rule={{ min: 0 }} onCommit={(v, k) => v !== null && set(tg.id, { tolerance: v }, k)} />
                     </label>
@@ -134,33 +147,42 @@ export function TargetsPanel({ project, issues }: { project: ProjectDoc; issues:
                   <label className="check">
                     <input type="checkbox" checked={tg.required} onChange={(e) => set(tg.id, { required: e.target.checked })} />
                     {t('opt.t.required')}
-                    <Help text={t('help.required')} />
+                    <Help text={t('help.required')} label={t('opt.t.required')} />
                   </label>
-                  <label className="mini inline">
-                    <span className="label-line">
-                      {t('opt.t.weight')}
-                      <Help text={t('help.weight')} />
-                    </span>
-                    <NumberField compact ariaLabel={t('opt.t.weight')} value={tg.weight} rule={{ exclusiveMin: 0 }} onCommit={(v, k) => v !== null && set(tg.id, { weight: v }, k)} />
-                  </label>
-                  <label className="mini inline">
-                    <span className="label-line">
-                      {t('opt.t.scale')}
-                      <Help text={t('help.scale')} />
-                    </span>
-                    <NumberField compact ariaLabel={t('opt.t.scale')} value={tg.scale} rule={{ exclusiveMin: 0 }} onCommit={(v, k) => v !== null && set(tg.id, { scale: v }, k)} />
-                  </label>
+                  {advanced && (
+                    <>
+                      <label className="mini inline">
+                        <span className="label-line">
+                          {t('opt.t.weight')}
+                          <Help text={t('help.weight')} label={t('opt.t.weight')} />
+                        </span>
+                        <NumberField compact ariaLabel={t('opt.t.weight')} value={tg.weight} rule={{ exclusiveMin: 0 }} onCommit={(v, k) => v !== null && set(tg.id, { weight: v }, k)} />
+                      </label>
+                      <label className="mini inline">
+                        <span className="label-line">
+                          {t('opt.t.scale')}
+                          <Help text={t('help.scale')} label={t('opt.t.scale')} />
+                        </span>
+                        <NumberField compact ariaLabel={t('opt.t.scale')} value={tg.scale} rule={{ exclusiveMin: 0 }} onCommit={(v, k) => v !== null && set(tg.id, { scale: v }, k)} />
+                      </label>
+                    </>
+                  )}
                   <span className="grow" />
                   <Btn kind="plain" small icon="trash" title={t('delete')} onClick={() => store.edit((c) => removeTarget(c, tg.id))} testId={`target-remove-${i}`} />
                 </div>
                 {errs.map((e, k) => (
                   <span className="field-error" key={k}>
-                    {e.message}
+                    {problemIssue(e, ctx, t).text}
                   </span>
                 ))}
               </div>
             );
           })}
+          {!advanced && (
+            <p className="panel-sub" data-testid="targets-advanced-note">
+              {t('opt.t.advancedNote')}
+            </p>
+          )}
         </div>
       )}
     </section>

@@ -1,4 +1,4 @@
-/** Simulation: real P0 results per player — whole run, per cycle, facilities, timeline, comparison. */
+/** Play results: engine results per player — whole run, per cycle, facilities, timeline, comparison. */
 import { useMemo, useState } from 'react';
 import { validateOptions, type EconomyModel, type PurchaseEvent, type RebirthEvent, type SimulationResult } from '../../engine/index.ts';
 import { useProject, useStore, useT, type T } from '../context.tsx';
@@ -9,7 +9,7 @@ import { issueText, modelIssues } from '../issues.ts';
 import { duration, money, num, secs, secsValue, type Precision } from '../format.ts';
 import { useSimBatch } from '../useSim.ts';
 import { Icon, STRATEGY_ICON } from '../ui/Icon.tsx';
-import { Btn, Heading, Metric, PanelHead, Seg } from '../ui/controls.tsx';
+import { Btn, Heading, Help, Metric, PanelHead, Seg } from '../ui/controls.tsx';
 import { IncomeChart, SERIES, StepChart } from '../ui/charts.tsx';
 import { FACILITY_ICONS } from './economy/FlowEditor.tsx';
 
@@ -47,10 +47,7 @@ export function SimulationPage() {
 
   return (
     <>
-      <Heading
-        title={t('page.simulation')}
-        desc={t('sim.desc', { player: player.name, x: num(effectiveMultiplier(model, player), 6), strategy: t(`strategy.${player.strategy.type}` as DictKey) })}
-      >
+      <Heading title={t('page.simulation')} desc={t('sim.desc', { player: player.name, x: num(effectiveMultiplier(model, player), 6), strategy: t(`strategy.${player.strategy.type}` as DictKey) })}>
         <label className="check">
           <input
             type="checkbox"
@@ -79,15 +76,15 @@ export function SimulationPage() {
 
       <div className="toolbar between">
         <div className="row wrap-row">
-        {p.players.length > 1 && (
-          <Seg
-            ariaLabel={t('sim.player')}
-            value={player.id}
-            testId="sim-player"
-            options={p.players.map((x) => ({ value: x.id, label: x.name, icon: STRATEGY_ICON[x.strategy.type] }))}
-            onChange={(v) => store.setUi({ simPlayerId: v, simCycle: 1 })}
-          />
-        )}
+          {p.players.length > 1 && (
+            <Seg
+              ariaLabel={t('sim.player')}
+              value={player.id}
+              testId="sim-player"
+              options={p.players.map((x) => ({ value: x.id, label: x.name, icon: STRATEGY_ICON[x.strategy.type] }))}
+              onChange={(v) => store.setUi({ simPlayerId: v, simCycle: 1 })}
+            />
+          )}
           <span data-testid="sim-state">
             {running ? (
               <span className="tag warn">{t('sim.running')}</span>
@@ -131,15 +128,7 @@ export function SimulationPage() {
   );
 }
 
-function StatusLine(props: {
-  t: T;
-  lang: 'ko' | 'en';
-  invalidModel: string[] | null;
-  playerIssue: string | null;
-  error: string | null;
-  result: SimulationResult | null;
-  onEconomy: () => void;
-}) {
+function StatusLine(props: { t: T; lang: 'ko' | 'en'; invalidModel: string[] | null; playerIssue: string | null; error: string | null; result: SimulationResult | null; onEconomy: () => void }) {
   const { t } = props;
   if (props.invalidModel)
     return (
@@ -171,11 +160,11 @@ function StatusLine(props: {
   if (!reason || reason === 'goal-reached') return null;
   return (
     <div className="stack status-stack" data-testid="sim-status">
-      {(
+      {
         <p className={`note ${reason === 'time-limit' || reason === 'no-income' ? 'warn' : 'err'}`} data-testid="sim-reason">
           <strong>{t(`reason.${reason}` as DictKey)}</strong> — {t(`reason.desc.${reason}` as DictKey)}
         </p>
-      )}
+      }
     </div>
   );
 }
@@ -210,10 +199,7 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
   const first = s.rebirths[0];
   const goal = s.goalReached ? s.totalSeconds : null;
   const label = (e: CycleEvent) => (e.type === 'purchase' ? `${names.get(e.facilityId) ?? e.facilityId}${e.level > 1 ? ` Lv${e.level}` : ''}` : t('sim.rebirthEvent', { n: e.rebirthIndex }));
-  const steps =
-    cycle === 0
-      ? []
-      : [{ label: t('sim.start'), t: 0 }, ...rows.map((e) => ({ label: e.type === 'rebirth' ? t('sim.rebirthShort') : label(e), t: e.time - cycleStart }))];
+  const steps = cycle === 0 ? [] : [{ label: t('sim.start'), t: 0 }, ...rows.map((e) => ({ label: e.type === 'rebirth' ? t('sim.rebirthShort') : label(e), t: e.time - cycleStart }))];
   const incomplete = (c: number) => c > s.rebirthCount;
 
   return (
@@ -247,15 +233,8 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
       </div>
       <div className="four">
         <Metric compact icon="clock" label={t('sim.avgWait')} value={secsValue(events.length ? s.waits.averageWaitSeconds : null, prec)} unit={t('sec')} />
-        <Metric compact icon="coin" label={t('sim.produced')} value={num(s.totals.produced)} unit={t('unitC')} />
-        <Metric
-          compact
-          icon="coin"
-          label={t('sim.spent')}
-          value={num(s.totals.spentOnFacilities + s.totals.spentOnRebirths)}
-          unit={t('unitC')}
-          detail={t('sim.spentDetail', { f: money(s.totals.spentOnFacilities, lang), r: money(s.totals.spentOnRebirths, lang) })}
-        />
+        <Metric compact icon="coin" label={t('money.earned')} value={num(s.totals.produced)} unit={t('unitC')} />
+        <Metric compact icon="coin" label={t('money.final')} value={num(s.totals.finalCurrency)} unit={t('unitC')} />
         <Metric compact icon="box" label={t('sim.purchases')} value={num(s.purchaseCount, 0)} unit={lang === 'ko' ? '회' : ''} />
       </div>
 
@@ -265,10 +244,7 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
             ariaLabel={t('sim.cycle')}
             value={cycle}
             testId="sim-cycle"
-            options={[
-              ...cycleIds.map((c) => ({ value: c, label: incomplete(c) ? t('sim.incomplete', { n: c }) : t('sim.cycleN', { n: c }) })),
-              { value: 0, label: t('sim.all') },
-            ]}
+            options={[...cycleIds.map((c) => ({ value: c, label: incomplete(c) ? t('sim.incomplete', { n: c }) : t('sim.cycleN', { n: c }) })), { value: 0, label: t('sim.all') }]}
             onChange={(v) => store.setUi({ simCycle: v })}
           />
         )}
@@ -349,6 +325,8 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
         />
       </section>
 
+      <MoneyFlow totals={s.totals} reset={model.rebirth.resetCurrency} />
+
       <div className="two">
         <section className="panel clip-children">
           <PanelHead title={t('sim.cycles')} />
@@ -363,7 +341,8 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
                     <th>{t('sim.end')}</th>
                     <th>{t('sim.duration')}</th>
                     <th>{t('sim.purchases')}</th>
-                    <th>{t('sim.cost')}</th>
+                    <th>{model.rebirth.resetCurrency ? t('sim.costThreshold') : t('sim.cost')}</th>
+                    {model.rebirth.resetCurrency && <th>{t('money.lost')}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -374,6 +353,7 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
                       <td>{secs(c.durationSeconds, lang, prec)}</td>
                       <td>{num(c.purchaseCount, 0)}</td>
                       <td>{money(c.cost, lang)}</td>
+                      {model.rebirth.resetCurrency && <td>{money(c.currencyLost, lang)}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -443,7 +423,15 @@ function Comparison({ project, results, prec }: { project: ProjectDoc; results: 
                   </td>
                   <td className="l">{t(`strategy.${pl.strategy.type}` as DictKey)}</td>
                   <td>×{num(effectiveMultiplier(project.model, pl), 6)}</td>
-                  <td className="c">{r ? <span className={`tag ${r.summary.goalReached ? 'ok' : r.summary.endReason === 'time-limit' || r.summary.endReason === 'no-income' ? 'warn' : 'err'}`}>{t(`reason.${r.summary.endReason}` as DictKey)}</span> : <span className="tag err">{t('sim.playerInvalidShort')}</span>}</td>
+                  <td className="c">
+                    {r ? (
+                      <span className={`tag ${r.summary.goalReached ? 'ok' : r.summary.endReason === 'time-limit' || r.summary.endReason === 'no-income' ? 'warn' : 'err'}`}>
+                        {t(`reason.${r.summary.endReason}` as DictKey)}
+                      </span>
+                    ) : (
+                      <span className="tag err">{t('sim.playerInvalidShort')}</span>
+                    )}
+                  </td>
                   <td>{secs(r?.summary.rebirths[0]?.endTime ?? null, lang, prec)}</td>
                   <td>{secs(r?.summary.goalReached ? r.summary.totalSeconds : null, lang, prec)}</td>
                   <td>{secs(r && r.summary.eventCount > 0 ? Math.max(r.summary.waits.maxPurchaseWaitSeconds, r.summary.waits.maxRebirthWaitSeconds) : null, lang, prec)}</td>
@@ -466,5 +454,64 @@ function Comparison({ project, results, prec }: { project: ProjectDoc; results: 
         />
       </section>
     </div>
+  );
+}
+
+/** Where the money came from and where it went. Inflow (start + earned + re-granted) equals outflow (facilities + rebirths + wiped + final). */
+function MoneyFlow({ totals: m, reset }: { totals: SimulationResult['summary']['totals']; reset: boolean }) {
+  const { t } = useT();
+  const inflow = m.startingCurrency + m.produced + m.grantedOnReset;
+  const outflow = m.spentOnFacilities + m.spentOnRebirths + m.lostOnRebirth + m.finalCurrency;
+  const balanced = Number.isFinite(m.conservationError) && m.conservationError <= 1e-9;
+  const row = (label: string, v: number, testId: string, help?: string) => (
+    <tr data-testid={testId}>
+      <td className="l">
+        <span className="label-line">
+          {label}
+          {help && <Help text={help} label={label} />}
+        </span>
+      </td>
+      <td>{num(v)}</td>
+    </tr>
+  );
+  return (
+    <section className="panel clip-children" data-testid="money-flow">
+      <PanelHead title={t('money.title')} />
+      <p className="panel-sub">{reset ? t('money.resetNote') : t('money.payNote')}</p>
+      <div className="two money-flow">
+        <table>
+          <thead>
+            <tr>
+              <th className="l">{t('money.in')}</th>
+              <th>{t('unitC')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {row(t('money.start'), m.startingCurrency, 'money-start')}
+            {row(t('money.earned'), m.produced, 'money-earned')}
+            {row(t('money.granted'), m.grantedOnReset, 'money-granted', t('help.moneyGranted'))}
+          </tbody>
+          <tfoot>{row(t('money.total'), inflow, 'money-in-total')}</tfoot>
+        </table>
+        <table>
+          <thead>
+            <tr>
+              <th className="l">{t('money.out')}</th>
+              <th>{t('unitC')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {row(t('money.facilities'), m.spentOnFacilities, 'money-facilities')}
+            {row(t('money.rebirths'), m.spentOnRebirths, 'money-rebirths')}
+            {row(t('money.lost'), m.lostOnRebirth, 'money-lost', t('help.moneyLost'))}
+            {row(t('money.final'), m.finalCurrency, 'money-final')}
+          </tbody>
+          <tfoot>{row(t('money.total'), outflow, 'money-out-total')}</tfoot>
+        </table>
+      </div>
+      <p className={`panel-sub ${balanced ? '' : 'err'}`} data-testid="money-check">
+        {balanced ? `✓ ${t('money.balanced')}` : t('money.unbalanced', { d: num(Math.abs(inflow - outflow)) })}
+      </p>
+    </section>
   );
 }

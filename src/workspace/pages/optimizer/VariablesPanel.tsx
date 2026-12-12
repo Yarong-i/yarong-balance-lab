@@ -6,6 +6,7 @@ import type { DictKey } from '../../i18n.ts';
 import { addVariable, removeVariable, updateVariable } from '../../model/edit.ts';
 import type { ProjectDoc } from '../../model/project.ts';
 import { varLabel, varUnit } from '../../labels.ts';
+import { problemIssue } from '../../issues.ts';
 import { num } from '../../format.ts';
 import { Btn, Help, NumberField, PanelHead } from '../../ui/controls.tsx';
 
@@ -47,17 +48,12 @@ export function VariablesPanel({ project, issues }: { project: ProjectDoc; issue
     },
   ];
   const rowIssues = (i: number) => issues.filter((x) => x.path === `variables[${i}]` || x.path.startsWith(`variables[${i}].`));
+  const ctx = { model, variables: vars, targets: project.optimizer.targets, players: project.players };
 
   return (
     <section className="panel clip-children" data-testid="variables">
       <PanelHead title={t('opt.variables')}>
-        <select
-          className="add-select"
-          aria-label={t('opt.var.add')}
-          value=""
-          data-testid="var-add"
-          onChange={(e) => e.target.value && store.edit((c) => addVariable(c, parseTarget(e.target.value)))}
-        >
+        <select className="add-select" aria-label={t('opt.var.add')} value="" data-testid="var-add" onChange={(e) => e.target.value && store.edit((c) => addVariable(c, parseTarget(e.target.value)))}>
           <option value="">+ {t('opt.var.add')}</option>
           {options.map((g) => (
             <optgroup key={g.group} label={g.group}>
@@ -70,6 +66,7 @@ export function VariablesPanel({ project, issues }: { project: ProjectDoc; issue
           ))}
         </select>
       </PanelHead>
+      <p className="panel-sub">{t('opt.var.rangeHint')}</p>
       {vars.length === 0 ? (
         <p className="pad muted">{t('opt.var.none')}</p>
       ) : (
@@ -81,12 +78,17 @@ export function VariablesPanel({ project, issues }: { project: ProjectDoc; issue
                 <th>{t('opt.var.current')}</th>
                 <th>{t('opt.var.min')}</th>
                 <th>{t('opt.var.max')}</th>
-                <th>{t('opt.var.step')}</th>
+                <th>
+                  <span className="label-line">
+                    {t('opt.var.step')}
+                    <Help text={t('help.step')} label={t('opt.var.step')} />
+                  </span>
+                </th>
                 <th className="c">{t('opt.var.integer')}</th>
                 <th className="c">
                   <span className="label-line">
                     {t('opt.var.enabled')}
-                    <Help text={t('help.varEnabled')} />
+                    <Help text={t('help.varEnabled')} label={t('opt.var.enabled')} />
                   </span>
                 </th>
                 <th>{t('opt.var.count')}</th>
@@ -114,7 +116,7 @@ export function VariablesPanel({ project, issues }: { project: ProjectDoc; issue
                       </span>
                       {errs.map((e, k) => (
                         <span className="field-error" key={k}>
-                          {e.message}
+                          {problemIssue(e, ctx, t).text}
                         </span>
                       ))}
                     </td>
@@ -122,19 +124,49 @@ export function VariablesPanel({ project, issues }: { project: ProjectDoc; issue
                       {num(current, 6)} <span className="muted small">{varUnit(v.target, t)}</span>
                     </td>
                     <td>
-                      <NumberField compact ariaLabel={`${label} ${t('opt.var.min')}`} value={v.min} onCommit={(x, k) => x !== null && store.edit((c) => updateVariable(c, v.id, { min: x }), k)} testId={`var-min-${i}`} />
+                      <NumberField
+                        compact
+                        ariaLabel={`${label} ${t('opt.var.min')}`}
+                        value={v.min}
+                        onCommit={(x, k) => x !== null && store.edit((c) => updateVariable(c, v.id, { min: x }), k)}
+                        testId={`var-min-${i}`}
+                      />
                     </td>
                     <td>
-                      <NumberField compact ariaLabel={`${label} ${t('opt.var.max')}`} value={v.max} onCommit={(x, k) => x !== null && store.edit((c) => updateVariable(c, v.id, { max: x }), k)} testId={`var-max-${i}`} />
+                      <NumberField
+                        compact
+                        ariaLabel={`${label} ${t('opt.var.max')}`}
+                        value={v.max}
+                        onCommit={(x, k) => x !== null && store.edit((c) => updateVariable(c, v.id, { max: x }), k)}
+                        testId={`var-max-${i}`}
+                      />
                     </td>
                     <td>
-                      <NumberField compact ariaLabel={`${label} ${t('opt.var.step')}`} value={v.step} rule={{ exclusiveMin: 0 }} onCommit={(x, k) => x !== null && store.edit((c) => updateVariable(c, v.id, { step: x }), k)} testId={`var-step-${i}`} />
+                      <NumberField
+                        compact
+                        ariaLabel={`${label} ${t('opt.var.step')}`}
+                        value={v.step}
+                        rule={{ exclusiveMin: 0 }}
+                        onCommit={(x, k) => x !== null && store.edit((c) => updateVariable(c, v.id, { step: x }), k)}
+                        testId={`var-step-${i}`}
+                      />
                     </td>
                     <td className="c">
-                      <input type="checkbox" aria-label={`${label} ${t('opt.var.integer')}`} checked={v.integer} onChange={(e) => store.edit((c) => updateVariable(c, v.id, { integer: e.target.checked }))} />
+                      <input
+                        type="checkbox"
+                        aria-label={`${label} ${t('opt.var.integer')}`}
+                        checked={v.integer}
+                        onChange={(e) => store.edit((c) => updateVariable(c, v.id, { integer: e.target.checked }))}
+                      />
                     </td>
                     <td className="c">
-                      <input type="checkbox" aria-label={`${label} ${t('opt.var.enabled')}`} checked={v.enabled} onChange={(e) => store.edit((c) => updateVariable(c, v.id, { enabled: e.target.checked }))} data-testid={`var-enabled-${i}`} />
+                      <input
+                        type="checkbox"
+                        aria-label={`${label} ${t('opt.var.enabled')}`}
+                        checked={v.enabled}
+                        onChange={(e) => store.edit((c) => updateVariable(c, v.id, { enabled: e.target.checked }))}
+                        data-testid={`var-enabled-${i}`}
+                      />
                     </td>
                     <td>{v.enabled ? num(n, 0) : <span className="tag gray">{t('opt.var.locked')}</span>}</td>
                     <td>

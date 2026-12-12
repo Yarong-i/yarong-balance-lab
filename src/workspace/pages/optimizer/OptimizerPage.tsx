@@ -4,7 +4,7 @@ import { detectConflicts, validateProblem } from '../../../optimizer/index.ts';
 import { useProject, useRunner, useStore, useT } from '../../context.tsx';
 import type { DictKey } from '../../i18n.ts';
 import { buildProblem, countCombinations, runStatus } from '../../model/problem.ts';
-import { modelIssues } from '../../issues.ts';
+import { conflictText, modelIssues, problemIssue } from '../../issues.ts';
 import { metricLabel, metricUnit, varLabel, varUnit } from '../../labels.ts';
 import { num, signed, signedDelta } from '../../format.ts';
 import { Btn, Heading, Metric } from '../../ui/controls.tsx';
@@ -38,6 +38,7 @@ export function OptimizerPage() {
   const run = p.run;
   const status = run ? runStatus(p, run) : null;
   const otherIssues = issues.filter((i) => !/^(variables|targets)\[/.test(i.path));
+  const ctx = { model: p.model, variables: p.optimizer.variables, targets: p.optimizer.targets, players: p.players };
 
   return (
     <>
@@ -79,11 +80,14 @@ export function OptimizerPage() {
             <div className="note err" data-testid="opt-issues">
               <strong>{t('opt.issues')}</strong>
               <ul>
-                {otherIssues.map((i, k) => (
-                  <li key={k}>
-                    <span className="mono">{i.path}</span> — {i.message}
-                  </li>
-                ))}
+                {otherIssues.map((i, k) => {
+                  const x = problemIssue(i, ctx, t);
+                  return (
+                    <li key={k}>
+                      <strong>{x.label}</strong>: {x.text}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -92,7 +96,7 @@ export function OptimizerPage() {
               <strong>{t('opt.conflicts')}</strong>
               <ul>
                 {conflicts.map((c, k) => (
-                  <li key={k}>{c.message}</li>
+                  <li key={k}>{conflictText(c, ctx, t)}</li>
                 ))}
               </ul>
             </div>
@@ -121,7 +125,13 @@ function SummaryCards() {
   const unit = tg ? metricUnit(tg.metric, t) : '';
   return (
     <div className="stats summary-cards" data-testid="opt-cards">
-      <Metric icon="clock" label={tg ? `${t('opt.before')} · ${metricLabel(tg.metric, model, t)}` : t('opt.before')} value={val(o)} unit={unit} detail={o && o.status !== 'ok' ? t(`opt.tstatus.${o.status}` as DictKey) : t('cmp.original')} />
+      <Metric
+        icon="clock"
+        label={tg ? `${t('opt.before')} · ${metricLabel(tg.metric, model, t)}` : t('opt.before')}
+        value={val(o)}
+        unit={unit}
+        detail={o && o.status !== 'ok' ? t(`opt.tstatus.${o.status}` as DictKey) : t('cmp.original')}
+      />
       <Metric
         icon="target"
         feature

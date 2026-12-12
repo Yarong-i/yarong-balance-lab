@@ -150,27 +150,29 @@ function PlayerInfo({ project, player, onDelete }: { project: ProjectDoc; player
         testId="player-multiplier"
       />
       <p className="field-hint">{t('players.effective', { x: num(effectiveMultiplier(project.model, player), 6) })}</p>
-      <label className="label">
-        <span className="label-line">{t('players.strategy')}</span>
-        <select
-          value={player.strategy.type}
-          data-testid="player-strategy"
-          onChange={(e) => {
-            const type = e.target.value as StrategyType;
-            const strategy: StrategyConfig =
-              type === 'ordered'
-                ? { type, plan: project.model.facilities.filter((f) => f.purchasable).map((f) => ({ facilityId: f.id, level: 1 })) }
-                : { type };
-            store.edit((c) => updatePlayer(c, player.id, { strategy }));
-          }}
-        >
-          {STRATEGIES.map((s) => (
-            <option key={s} value={s}>
-              {t(`strategy.${s}` as DictKey)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <fieldset className="strategy-pick" data-testid="player-strategy">
+        <legend className="label-line">{t('players.strategy')}</legend>
+        {STRATEGIES.map((s) => (
+          <label key={s} className={`strategy-option ${player.strategy.type === s ? 'active' : ''}`}>
+            <input
+              type="radio"
+              name={`strategy-${player.id}`}
+              value={s}
+              checked={player.strategy.type === s}
+              data-testid={`strategy-${s}`}
+              onChange={() => {
+                const strategy: StrategyConfig =
+                  s === 'ordered' ? { type: s, plan: project.model.facilities.filter((f) => f.purchasable).map((f) => ({ facilityId: f.id, level: 1 })) } : { type: s };
+                store.edit((c) => updatePlayer(c, player.id, { strategy }));
+              }}
+            />
+            <span>
+              <strong>{t(`strategy.${s}` as DictKey)}</strong>
+              <small>{t(`strategy.${s}.how` as DictKey)}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       {player.strategy.type === 'random' && (
         <NumberField
           label={t('players.seed')}
@@ -215,7 +217,6 @@ function StrategyPanel({ project, player }: { project: ProjectDoc; player: Playe
       <h2>
         {t('players.strategy')} · {t(`strategy.${type}` as DictKey)}
       </h2>
-      <p>{t(`strategy.${type}.how` as DictKey)}</p>
       <p className="note warn">{t(`strategy.${type}.limit` as DictKey)}</p>
       {player.strategy.type === 'ordered' && <PlanEditor project={project} player={player} plan={player.strategy.plan} />}
     </section>

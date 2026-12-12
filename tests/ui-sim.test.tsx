@@ -29,7 +29,7 @@ describe('simulation page (P2-C)', () => {
     await waitFor(() => expect(metric('metric-first')).toContain('79.57'));
     expect(metric('metric-goal')).toContain('154.37');
     expect(metric('metric-wait')).toContain('20.00');
-    fireEvent.click(within(screen.getByTestId('sim-precision')).getByText('정밀'));
+    fireEvent.click(within(screen.getByTestId('sim-precision')).getByText('전체'));
     await waitFor(() => expect(metric('metric-first')).toContain('79.5675936493'));
     act(() => store.edit((c) => updateFacility(c, 'sorter', { baseCost: 720 })));
     await waitFor(() => expect(metric('metric-first')).toContain('89.5675936493'));
@@ -60,7 +60,7 @@ describe('simulation page (P2-C)', () => {
     expect(metric('metric-first')).toContain('79.57');
     fireEvent.click(screen.getByTestId('sim-run'));
     await waitFor(() => expect(metric('metric-first')).toContain('89.57'));
-    expect(screen.getByTestId('sim-state').textContent).toContain('실제 P0 엔진 결과');
+    expect(screen.getByTestId('sim-state').textContent).toContain('계산 완료');
   });
 
   it('compares several players on one model (×2 income takes half the time)', async () => {
@@ -88,10 +88,10 @@ describe('players page (P2-C)', () => {
     expect(screen.getByTestId('player-info').textContent).toContain('0보다 커야 합니다.');
     fireEvent.change(mult, { target: { value: '2' } });
     expect(store.current!.players[1]!.incomeMultiplier).toBe(2);
-    fireEvent.change(screen.getByTestId('player-strategy'), { target: { value: 'random' } });
+    fireEvent.click(screen.getByTestId('strategy-random'));
     expect(store.current!.players[1]!.strategy.type).toBe('random');
     expect(screen.getByTestId('player-seed')).toBeTruthy();
-    expect(screen.getByTestId('strategy-panel').textContent).toContain('기준선 비교');
+    expect(screen.getByTestId('strategy-panel').textContent).toContain('비교 기준으로 쓰기 좋습니다');
     fireEvent.click(screen.getByTestId('player-duplicate'));
     expect(store.current!.players).toHaveLength(3);
     fireEvent.click(screen.getByTestId('player-delete'));

@@ -76,9 +76,9 @@ describe('economy editor (P2-B)', () => {
     fireEvent.focus(growth);
     fireEvent.change(growth, { target: { value: '1e10' } });
     fireEvent.blur(growth);
-    expect(screen.getByTestId('facility-panel').textContent).toContain('마지막 레벨 가격이 숫자 범위를 넘습니다');
+    expect(screen.getByTestId('facility-panel').textContent).toContain('최대 레벨의 가격이 너무 커서 계산할 수 없습니다');
     expect(screen.getByTestId('model-errors')).toBeTruthy();
-    expect(screen.getByTestId('preview').textContent).toContain('모델 오류 1개');
+    expect(screen.getByTestId('preview').textContent).toContain('고쳐야 할 설정 1개');
     act(() => void store.undo());
     act(() => void store.undo());
     expect(screen.queryByTestId('model-errors')).toBeNull();
@@ -111,7 +111,7 @@ describe('economy editor (P2-B)', () => {
     expect(c.optimizer.variables).toHaveLength(0); // the sample's variable targets the sorter
     const plan = c.players[0]!.strategy.type === 'ordered' ? c.players[0]!.strategy.plan : [];
     expect(plan.some((s) => s.facilityId === 'sorter')).toBe(false);
-    expect(screen.getByTestId('toast').textContent).toContain('선행 조건 2개'); // links in both directions (P2.1)
+    expect(screen.getByTestId('toast').textContent).toContain('구매 조건 2개'); // links in both directions (P2.1)
     expect(screen.getByTestId('toast-undo')).toBeTruthy();
     act(() => void store.undo());
     expect(JSON.stringify(store.current!.model)).toBe(before);

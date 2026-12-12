@@ -147,12 +147,12 @@ try {
   const selBg = await node('분류기').evaluate((el) => getComputedStyle(el).backgroundColor);
   const otherBg = await node('압축기').evaluate((el) => getComputedStyle(el).backgroundColor);
   check('selected node background differs', selBg !== otherBg, `${selBg} vs ${otherBg}`);
-  check('panel shows impact before deleting', ((await p.textContent('[data-testid=panel-delete-impact]')) ?? '').includes('변수 1개'));
+  check('panel shows impact before deleting', ((await p.textContent('[data-testid=panel-delete-impact]')) ?? '').includes('바꿀 값 1개'));
   await p.screenshot({ path: `${OUT}p21-node-selected.png` });
   await press('Backspace');
   const msg = await toast();
   check('Backspace deletes the facility and its links', (await nodeCount()) === 3 && (await edgeCount()) === 1);
-  check('toast shows the cleaned-up counts', msg.includes('선행 조건 2개') && msg.includes('구매 순서 1개') && msg.includes('변수 1개'), msg);
+  check('toast shows the cleaned-up counts', msg.includes('구매 조건 2개') && msg.includes('구매 순서 1개') && msg.includes('바꿀 값 1개'), msg);
   await press('Control+z');
   await p.waitForTimeout(200);
   const restoredPos = await p.evaluate(() => JSON.stringify(document.querySelector('.react-flow__node[data-id=sorter]').style.transform));

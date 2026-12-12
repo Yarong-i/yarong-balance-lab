@@ -50,7 +50,7 @@ describe('compare page (P2-E)', () => {
     expect(fac).toContain('27.00초');
     expect(fac).toContain('37.00초');
     expect(screen.getByTestId('cmp-metrics').textContent).toContain('+12.57%');
-    expect(within(screen.getByTestId('cmp-targets')).getByText('충족')).toBeTruthy();
+    expect(within(screen.getByTestId('cmp-targets')).getByText('만족')).toBeTruthy();
   });
 
   it('switches between top candidates (segment and table row)', async () => {

@@ -343,6 +343,8 @@ export function removeTarget(c: Content, id: string): Content {
   return { ...c, optimizer: { ...c.optimizer, targets: c.optimizer.targets.filter((t) => t.id !== id) } };
 }
 
+/** Choosing an algorithm explicitly switches automatic selection off (unless the patch says otherwise). */
 export function setOptimizer(c: Content, patch: Partial<ProjectContent['optimizer']>): Content {
-  return { ...c, optimizer: { ...c.optimizer, ...patch } };
+  const auto = patch.algorithm !== undefined && patch.autoAlgorithm === undefined ? { autoAlgorithm: false } : {};
+  return { ...c, optimizer: { ...c.optimizer, ...auto, ...patch } };
 }

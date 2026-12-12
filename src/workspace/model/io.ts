@@ -70,6 +70,7 @@ function checkOptimizer(raw: unknown): { optimizer: OptimizerConfig } | { error:
     optimizer: {
       variables: structuredClone(raw['variables']) as OptimizerConfig['variables'],
       targets: structuredClone(raw['targets']) as OptimizerConfig['targets'],
+      autoAlgorithm: typeof raw['autoAlgorithm'] === 'boolean' ? raw['autoAlgorithm'] : d.autoAlgorithm,
       algorithm: (algo as OptimizerConfig['algorithm']) ?? d.algorithm,
       seed: num('seed', d.seed),
       maxEvaluations: raw['maxEvaluations'] === null || raw['maxEvaluations'] === undefined ? null : num('maxEvaluations', 0) || null,

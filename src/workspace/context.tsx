@@ -16,12 +16,16 @@ export interface ToastAction {
   label: string;
   run: () => void;
   testId?: string;
+  /** Re-checked on every store change; when false the button is disabled (e.g. other edits followed the deletion). */
+  available?: () => boolean;
 }
+
+type ToastState = { msg: string; kind: 'info' | 'err'; id: number; action?: ToastAction };
 
 const WsContext = createContext<Ctx | null>(null);
 
 export function WorkspaceProvider({ store, children }: { store: WorkspaceStore; children: ReactNode }) {
-  const [toastState, setToast] = useState<{ msg: string; kind: 'info' | 'err'; id: number; action?: ToastAction } | null>(null);
+  const [toastState, setToast] = useState<ToastState | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toast = useCallback((msg: string, kind: 'info' | 'err' = 'info', action?: ToastAction) => {
     if (timer.current) clearTimeout(timer.current);
@@ -34,25 +38,37 @@ export function WorkspaceProvider({ store, children }: { store: WorkspaceStore; 
   return (
     <WsContext.Provider value={value}>
       {children}
-      {toastState && (
-        <div className={`toast ${toastState.kind === 'err' ? 'err' : ''}`} role="status" data-testid="toast" key={toastState.id}>
-          <span>{toastState.msg}</span>
-          {toastState.action && (
-            <button
-              type="button"
-              className="toast-action"
-              data-testid={toastState.action.testId ?? 'toast-action'}
-              onClick={() => {
-                toastState.action!.run();
-                setToast(null);
-              }}
-            >
-              {toastState.action.label}
-            </button>
-          )}
-        </div>
-      )}
+      {toastState && <ToastView key={toastState.id} toast={toastState} onDone={() => setToast(null)} />}
     </WsContext.Provider>
+  );
+}
+
+/** The toast; re-renders on store changes so an action can turn unavailable while it is shown. */
+function ToastView({ toast: ts, onDone }: { toast: ToastState; onDone: () => void }) {
+  useWorkspace();
+  const { t } = useT();
+  const a = ts.action;
+  const ok = !a?.available || a.available();
+  return (
+    <div className={`toast ${ts.kind === 'err' ? 'err' : ''}`} role="status" data-testid="toast">
+      <span>{ts.msg}</span>
+      {a && (
+        <button
+          type="button"
+          className="toast-action"
+          data-testid={a.testId ?? 'toast-action'}
+          disabled={!ok}
+          title={ok ? undefined : t('toast.undoUnavailable')}
+          onClick={() => {
+            if (!ok) return;
+            a.run();
+            onDone();
+          }}
+        >
+          {a.label}
+        </button>
+      )}
+    </div>
   );
 }
 

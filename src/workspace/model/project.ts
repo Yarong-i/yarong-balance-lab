@@ -39,6 +39,9 @@ export interface PlayerType {
 export interface OptimizerConfig {
   variables: VariableSpec[];
   targets: Target[];
+  /** true (default): the algorithm is chosen from the search space size (see recommendAlgorithm). */
+  autoAlgorithm: boolean;
+  /** the algorithm used when autoAlgorithm is false */
   algorithm: AlgorithmType;
   seed: number;
   /** null = engine default (random 2000, others unlimited). */
@@ -140,6 +143,7 @@ export function defaultOptimizer(): OptimizerConfig {
   return {
     variables: [],
     targets: [],
+    autoAlgorithm: true,
     algorithm: 'exhaustive',
     seed: 1,
     maxEvaluations: null,
@@ -245,24 +249,24 @@ export const TEMPLATES: readonly TemplateInfo[] = [
     id: 'scrap',
     title: T.scrap,
     note: {
-      ko: '설비 4개를 선행 조건 순서로 구매한 뒤 환생합니다. 분류기 가격 자동 밸런싱 조건이 포함되어 있습니다 (정답 720).',
-      en: 'Four facilities bought along a prerequisite chain, then rebirth. Includes a sorter-cost auto-balancing setup (answer 720).',
+      ko: '설비 4개를 구매 조건 순서대로 사고 환생합니다. 분류기 가격을 자동으로 맞추는 예시 목표가 들어 있습니다 (모든 조합 계산 시 720원).',
+      en: 'Four facilities bought in requirement order, then rebirth. Includes a sample goal that tunes the sorter price (720 C when every combination is tried).',
     },
   },
   {
     id: 'branching',
     title: T.branching,
     note: {
-      ko: '노점·공방·공장·물류센터. 구매 전략 A·B·C·D 플레이어 4명이 같은 경제를 서로 다르게 플레이합니다.',
-      en: 'Stall, workshop, factory, logistics hub. Four players (strategies A–D) play the same economy differently.',
+      ko: '노점·공방·공장·물류센터. 구매 방식이 다른 플레이어 4명이 같은 게임을 서로 다르게 플레이합니다.',
+      en: 'Stall, workshop, factory, logistics hub. Four players with different buying styles play the same game differently.',
     },
   },
   {
     id: 'players',
     title: T.players,
     note: {
-      ko: 'P1.5 검증 4: 수익 ×1 사용자와 ×2 사용자를 함께 평가합니다. 분류기 가격 690이 정답입니다.',
-      en: 'P1.5 check 4: ×1 and ×2 income players evaluated together. Sorter cost 690 is the answer.',
+      ko: '일반 플레이어와 수익 2배 패스 플레이어를 함께 맞춥니다. 모든 조합을 계산하면 분류기 가격 690원이 가장 좋은 설정입니다.',
+      en: 'Balances a regular player and a 2× income pass player together. Trying every combination finds a sorter price of 690 C as the best setting.',
     },
   },
   {

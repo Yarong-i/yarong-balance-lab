@@ -1,5 +1,5 @@
 /** Shared controls: number/text fields, help, dialog, metric card, segmented control. */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore, useT, type T } from '../context.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 
@@ -116,7 +116,7 @@ export function NumberField(props: {
       {props.label !== undefined && (
         <span className="label-line">
           {props.label}
-          {props.help && <Help text={props.help} />}
+          {props.help && <Help text={props.help} label={typeof props.label === 'string' ? props.label : undefined} />}
         </span>
       )}
       {props.unit ? (
@@ -184,12 +184,119 @@ export function TextField(props: {
   );
 }
 
-export function Help({ text }: { text: string }) {
+/**
+ * Info icon with an explanation. Opens on hover, keyboard focus or click (click pins it open until a second
+ * click, Esc or a click elsewhere). The bubble is positioned in the viewport and never runs off-screen.
+ */
+export function Help({ text, label }: { text: string; label?: string }) {
+  const { t } = useT();
+  const id = useId();
+  const btn = useRef<HTMLButtonElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [pos, setPos] = useState<{ left: number; top: number; below: boolean } | null>(null);
+  const open = hover || focus || pinned;
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverOn = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setHover(true);
+  };
+  const hoverOff = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setHover(false), 120);
+  };
+  useEffect(() => () => void (closeTimer.current && clearTimeout(closeTimer.current)), []);
+
+  // place the bubble: above the icon when there is room, else below; clamped to the viewport
+  useLayoutEffect(() => {
+    if (!open) return setPos(null);
+    const place = () => {
+      const b = btn.current?.getBoundingClientRect();
+      const tw = tip.current?.offsetWidth ?? 280;
+      const th = tip.current?.offsetHeight ?? 80;
+      if (!b) return;
+      const m = 8;
+      const vw = document.documentElement.clientWidth;
+      const vh = window.innerHeight;
+      const left = Math.min(Math.max(m, b.left + b.width / 2 - tw / 2), vw - tw - m);
+      const below = b.top - th - 10 < m && b.bottom + th + 10 <= vh - m;
+      const top = below ? b.bottom + 8 : Math.max(m, b.top - th - 8);
+      setPos({ left, top, below });
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [open, text]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPinned(false);
+        setHover(false);
+        setFocus(false);
+      }
+    };
+    const onDown = (e: MouseEvent) => {
+      if (!btn.current?.contains(e.target as Node)) setPinned(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [open]);
+
   return (
-    <span className="help" tabIndex={0} aria-label={text} role="note">
+    <button
+      type="button"
+      ref={btn}
+      className={`help ${open ? 'open' : ''}`}
+      aria-label={label ? `${label}: ${t('help')}` : t('help')}
+      aria-describedby={open ? id : undefined}
+      aria-expanded={pinned}
+      data-testid="help"
+      onMouseEnter={hoverOn}
+      onMouseLeave={hoverOff}
+      onFocus={() => setFocus(true)}
+      onBlur={() => {
+        setFocus(false);
+        setPinned(false);
+      }}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        // a click toggles: it pins an open bubble, and closes a pinned one even though the icon keeps focus
+        if (pinned) {
+          setPinned(false);
+          setFocus(false);
+          setHover(false);
+        } else setPinned(true);
+      }}
+    >
       <Icon name="help" size={14} />
-      <span className="tip">{text}</span>
-    </span>
+      {open && (
+        <span
+          ref={tip}
+          id={id}
+          role="tooltip"
+          className={`tip ${pos?.below ? 'below' : ''}`}
+          style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden', left: 0, top: 0 }}
+          data-testid="help-tip"
+          onMouseEnter={hoverOn}
+          onMouseLeave={hoverOff}
+        >
+          {text}
+        </span>
+      )}
+    </button>
   );
 }
 

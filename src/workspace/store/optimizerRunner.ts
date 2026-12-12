@@ -7,7 +7,7 @@
 import { runOptimization, type OptimizationProgress, type OptimizationResult } from '../../optimizer/index.ts';
 import { OptimizerClient } from '../../workers/optimizerClient.ts';
 import type { ProjectDoc, StoredRun } from '../model/project.ts';
-import { buildProblem, buildSettings, snapshotOf } from '../model/problem.ts';
+import { buildProblem, buildSettings, countCombinations, snapshotOf } from '../model/problem.ts';
 import type { WorkspaceStore } from './workspaceStore.ts';
 
 export type RunnerState =
@@ -50,7 +50,7 @@ export class OptimizerRunner {
     const token = ++this.token;
     const snapshot = snapshotOf(p);
     const problem = buildProblem(snapshot.model, snapshot.players, { variables: snapshot.variables, targets: snapshot.targets });
-    const settings = buildSettings(p.optimizer);
+    const settings = buildSettings(p.optimizer, countCombinations(problem));
     const startedAt = this.now();
     const projectId = p.id;
     this.set({ status: 'running', projectId, startedAt, progress: null });

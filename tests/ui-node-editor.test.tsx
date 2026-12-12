@@ -31,10 +31,10 @@ describe('node editor deletion and selection (P2.1)', () => {
     const before = JSON.stringify({ m: store.current!.model, l: store.current!.layout, p: store.current!.players, o: store.current!.optimizer });
     fireEvent.click(rfNode('sorter'));
     expect(screen.getByTestId('facility-panel')).toBeTruthy();
-    expect(screen.getByTestId('panel-delete-impact').textContent).toContain('선행 조건 2개');
+    expect(screen.getByTestId('panel-delete-impact').textContent).toContain('구매 조건 2개');
     key('Delete');
     expect(ids(store)).toEqual(['compressor', 'furnace', 'final-unit']);
-    expect(screen.getByTestId('toast').textContent).toContain('선행 조건 2개, 구매 순서 1개, 변수 1개');
+    expect(screen.getByTestId('toast').textContent).toContain('구매 조건 2개, 구매 순서 1개, 바꿀 값 1개');
     fireEvent.click(screen.getByTestId('toast-undo'));
     const c = store.current!;
     expect(JSON.stringify({ m: c.model, l: c.layout, p: c.players, o: c.optimizer })).toBe(before);

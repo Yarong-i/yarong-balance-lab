@@ -48,15 +48,25 @@ export function buildProblem(model: EconomyModel, players: PlayerType[], opt: Pi
   };
 }
 
-export function buildSettings(opt: OptimizerConfig): OptimizerSettings {
+/**
+ * Settings for a run. With autoAlgorithm the recommended algorithm for `combinations` is used
+ * (unknown size → the stored algorithm).
+ */
+export function buildSettings(opt: OptimizerConfig, combinations: number | null = null): OptimizerSettings {
   return {
-    algorithm: opt.algorithm,
+    algorithm: effectiveAlgorithm(opt, combinations),
     seed: opt.seed,
     maxCombinations: opt.maxCombinations,
     ...(opt.maxEvaluations !== null ? { maxEvaluations: opt.maxEvaluations } : {}),
     genetic: { ...opt.genetic },
     differential: { ...opt.differential },
   };
+}
+
+/** The algorithm a run will use. */
+export function effectiveAlgorithm(opt: OptimizerConfig, combinations: number | null): OptimizerConfig['algorithm'] {
+  if (!opt.autoAlgorithm) return opt.algorithm;
+  return recommendAlgorithm(combinations, opt.maxCombinations, opt.maxEvaluations)?.algorithm ?? opt.algorithm;
 }
 
 /** Combinations of the grid (incl. original values) or null when the problem is invalid. */
@@ -71,7 +81,7 @@ export function countCombinations(problem: OptimizationProblem): number | null {
 
 export type AlgorithmAdvice = { algorithm: 'exhaustive' | 'differential' | 'genetic'; reason: 'small' | 'large' | 'tiny-budget' };
 
-/** Recommendation from the P1.5 benchmark (docs/ALGORITHM_REVIEW.md §6). */
+/** Recommendation from the benchmark study (docs/ALGORITHM_REVIEW.md §6). */
 export function recommendAlgorithm(combinations: number | null, maxCombinations: number, budget: number | null): AlgorithmAdvice | null {
   if (combinations === null) return null;
   if (combinations <= maxCombinations) return { algorithm: 'exhaustive', reason: 'small' };

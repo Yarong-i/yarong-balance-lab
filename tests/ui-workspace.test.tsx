@@ -69,9 +69,9 @@ describe('workspace shell & projects (P2-A)', () => {
   it('switches language ko ↔ en', async () => {
     const store = await mount();
     act(() => store.setPage('projects'));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('프로젝트 관리');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('내 프로젝트');
     fireEvent.click(within(screen.getByTestId('lang')).getByText('English'));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Projects');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('My projects');
     expect(document.documentElement.lang).toBe('en');
   });
 

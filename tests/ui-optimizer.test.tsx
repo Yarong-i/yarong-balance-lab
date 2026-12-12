@@ -30,12 +30,17 @@ describe('auto-balancing page (P2-D)', () => {
   it('shows combinations and the recommended algorithm before running; exhaustive proves sorter 720', async () => {
     const store = await mount();
     expect(screen.getByTestId('combos').textContent).toBe('73');
-    expect(screen.getByTestId('recommend').textContent).toContain('완전 탐색');
+    // P2.2: the recommended algorithm is used by default, named in plain words with its reason
+    expect(store.current!.optimizer.autoAlgorithm).toBe(true);
+    expect(screen.getByTestId('algo-in-use').textContent).toBe('계산 방식: 모든 조합 계산');
+    expect(screen.getByTestId('recommend').textContent).toContain('모든 조합을 계산합니다');
+    expect(screen.queryByTestId('algorithm')).toBeNull(); // the algorithm picker lives under advanced settings
     await runAndWait(store);
-    expect(screen.getByTestId('outcome').textContent).toBe('탐색 공간 내 최적해 확인');
+    expect(store.current!.run!.result.algorithm).toBe('exhaustive');
+    expect(screen.getByTestId('outcome').textContent).toBe('설정한 범위의 모든 조합을 계산해 가장 좋은 설정을 찾았습니다.');
     expect(screen.getByTestId('card-var').textContent).toContain('720');
     expect(screen.getByTestId('card-after').textContent).toContain('89.57');
-    expect(within(screen.getByTestId('target-results')).getByText('충족')).toBeTruthy();
+    expect(within(screen.getByTestId('target-results')).getByText('만족')).toBeTruthy();
     expect(screen.getAllByTestId('top-candidates')).toHaveLength(1);
     // the original model is preserved in the stored run
     expect(store.current!.run!.snapshot.model.facilities.find((f) => f.id === 'sorter')!.baseCost).toBe(480);
@@ -51,7 +56,7 @@ describe('auto-balancing page (P2-D)', () => {
       expect(r.changes[0]!.recommended).toBe(720);
       const outcome = screen.getByTestId('outcome').textContent!;
       // in a 73-point space a heuristic may evaluate everything; then (and only then) it is a proof
-      expect(outcome).toBe(r.proven ? '탐색 공간 내 최적해 확인' : '탐색된 최선의 후보 · 모든 목표 충족');
+      expect(outcome).toBe(r.proven ? '설정한 범위의 모든 조합을 계산해 가장 좋은 설정을 찾았습니다.' : '이번에 계산한 후보 중 가장 좋은 설정입니다 · 모든 목표 만족');
       expect(r.proven).toBe(r.evaluations === r.totalCombinations && r.errorEvaluations === 0);
     });
   }
@@ -68,7 +73,7 @@ describe('auto-balancing page (P2-D)', () => {
     const r = store.current!.run!.result;
     expect(r.totalCombinations).toBeGreaterThan(300);
     expect(r.proven).toBe(false);
-    expect(screen.getByTestId('outcome').textContent).not.toBe('탐색 공간 내 최적해 확인');
+    expect(screen.getByTestId('outcome').textContent).not.toBe('설정한 범위의 모든 조합을 계산해 가장 좋은 설정을 찾았습니다.');
   });
 
   it('cancels a run and can run again', async () => {
@@ -79,7 +84,7 @@ describe('auto-balancing page (P2-D)', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(store.current!.run).toBeNull();
     await runAndWait(store);
-    expect(screen.getByTestId('outcome').textContent).toBe('탐색 공간 내 최적해 확인');
+    expect(screen.getByTestId('outcome').textContent).toBe('설정한 범위의 모든 조합을 계산해 가장 좋은 설정을 찾았습니다.');
   });
 
   it('marks the stored result stale after later edits (never silently overwritten)', async () => {
@@ -87,15 +92,15 @@ describe('auto-balancing page (P2-D)', () => {
     await runAndWait(store);
     expect(screen.queryByTestId('opt-stale')).toBeNull();
     act(() => store.edit((c) => updateFacility(c, 'compressor', { baseCost: 71 })));
-    expect(screen.getByTestId('opt-stale').textContent).toContain('실행 후 경제 모델이 바뀌었습니다');
-    expect(screen.getByTestId('outcome').textContent).toBe('탐색 공간 내 최적해 확인');
+    expect(screen.getByTestId('opt-stale').textContent).toContain('실행 후 게임 설계가 바뀌었습니다');
+    expect(screen.getByTestId('outcome').textContent).toBe('설정한 범위의 모든 조합을 계산해 가장 좋은 설정을 찾았습니다.');
   });
 
   it('reports "no solution in the space" when no value in range meets the required target', async () => {
     const store = await mount((s) => s.edit((c) => updateTarget(c, 't-1', { value: 300 })));
     await runAndWait(store);
-    expect(screen.getByTestId('outcome').textContent).toBe('탐색 공간 내 해 없음');
-    expect(within(screen.getByTestId('target-results')).getByText('미충족')).toBeTruthy();
+    expect(screen.getByTestId('outcome').textContent).toBe('설정한 범위와 변경 단위에서는 모든 필수 목표를 만족하는 조합이 없습니다.');
+    expect(within(screen.getByTestId('target-results')).getByText('미달')).toBeTruthy();
   });
 
   it('detects conflicting required targets before running and reports them', async () => {
@@ -107,16 +112,20 @@ describe('auto-balancing page (P2-D)', () => {
         return updateTarget(n, 't-1', { type: 'atLeast', value: 60 });
       }),
     );
-    expect(screen.getByTestId('opt-conflicts')).toBeTruthy();
+    // P2.2: conflicts name the goals in plain words and say how to fix them (no raw ids)
+    const conflictText = screen.getByTestId('opt-conflicts').textContent!;
+    expect(conflictText).toContain('범위가 겹치지 않습니다');
+    expect(conflictText).toContain('목표값을 조정하세요');
+    expect(conflictText).not.toContain('t-1');
     await runAndWait(store);
-    expect(screen.getByTestId('outcome').textContent).toBe('목표 충돌 · 어떤 설정으로도 불가능');
+    expect(screen.getByTestId('outcome').textContent).toBe('동시에 만족할 수 없는 목표가 있습니다.');
   });
 
   it('locking every variable blocks the run with a reason; variables can be added and removed', async () => {
     await mount();
     fireEvent.click(screen.getByTestId('var-enabled-0'));
     expect(screen.getByTestId('opt-start')).toHaveProperty('disabled', true);
-    expect(screen.getByTestId('run-panel').textContent).toContain('변경을 허용한 변수가 없습니다');
+    expect(screen.getByTestId('run-panel').textContent).toContain('바꿀 값이 없습니다');
     fireEvent.change(screen.getByTestId('var-add'), { target: { value: 'f:furnace:baseCost' } });
     expect(screen.getAllByTestId('var-row')).toHaveLength(2);
     expect(screen.getByTestId('opt-start')).toHaveProperty('disabled', false);
@@ -128,6 +137,6 @@ describe('auto-balancing page (P2-D)', () => {
     const store = await mount((s) => s.create('players', 'multi'));
     await runAndWait(store);
     expect(store.current!.run!.result.changes[0]!.recommended).toBe(690);
-    expect(screen.getByTestId('outcome').textContent).toBe('탐색 공간 내 최적해 확인');
+    expect(screen.getByTestId('outcome').textContent).toBe('설정한 범위의 모든 조합을 계산해 가장 좋은 설정을 찾았습니다.');
   });
 });

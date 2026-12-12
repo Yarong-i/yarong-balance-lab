@@ -10,7 +10,7 @@ import { modelIssues, fieldError, issueText } from '../../issues.ts';
 import { secs } from '../../format.ts';
 import { useSimBatch } from '../../useSim.ts';
 import { Icon } from '../../ui/Icon.tsx';
-import { Btn, Heading, NumberField, PanelHead, Seg } from '../../ui/controls.tsx';
+import { Btn, Heading, Help, NumberField, PanelHead, Seg } from '../../ui/controls.tsx';
 import { BASE_FIELDS } from './fields.ts';
 import { FacilityPanel, unitText } from './FacilityPanel.tsx';
 import { FacilityTable } from './FacilityTable.tsx';
@@ -93,6 +93,7 @@ function Economy() {
       toast(msg, 'info', {
         label: t('economy.undoAction'),
         testId: 'toast-undo',
+        available: () => store.current?.model === lastDelete.current,
         // only undo while this deletion is still the latest change
         run: () => {
           if (store.current?.model === lastDelete.current) store.undo();
@@ -259,10 +260,12 @@ function Economy() {
               <label className="check">
                 <input type="checkbox" checked={model.rebirth.resetCurrency} onChange={(e) => store.edit((c) => setRebirth(c, 'resetCurrency', e.target.checked))} />
                 {t('r.resetCurrency')}
+                <Help text={t('help.resetCurrency')} label={t('r.resetCurrency')} />
               </label>
               <label className="check">
                 <input type="checkbox" checked={model.rebirth.resetFacilities} onChange={(e) => store.edit((c) => setRebirth(c, 'resetFacilities', e.target.checked))} />
                 {t('r.resetFacilities')}
+                <Help text={t('help.resetFacilities')} label={t('r.resetFacilities')} />
               </label>
             </div>
           </section>
