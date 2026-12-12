@@ -19,7 +19,9 @@ import {
   type TemplateId,
   type UiState,
 } from '../model/project.ts';
-import { WORKSPACE_SCHEMA_VERSION, type ProjectStorage } from './storage.ts';
+import { WORKSPACE_SCHEMA_VERSION, type LangSource, type ProjectStorage } from './storage.ts';
+import { FALLBACK_LANG } from '../locale.ts';
+import { deriveBuiltinNames, projectNameKey } from '../model/builtinNames.ts';
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -27,6 +29,8 @@ export interface WorkspaceState {
   ready: boolean;
   loadError: string | null;
   lang: Lang;
+  /** Where `lang` came from: chosen by the user, or detected from the browser. */
+  langSource: LangSource;
   projects: ProjectDoc[];
   currentId: string | null;
   page: PageId;
@@ -50,13 +54,15 @@ export class WorkspaceStore {
   readonly storage: ProjectStorage;
   private readonly now: () => number;
 
+  /** `lang`: the language detected from the browser, used unless the user has chosen one before. */
   constructor(storage: ProjectStorage, opts: { lang?: Lang; now?: () => number } = {}) {
     this.storage = storage;
     this.now = opts.now ?? (() => Date.now());
     this.state = {
       ready: false,
       loadError: null,
-      lang: opts.lang ?? 'ko',
+      lang: opts.lang ?? FALLBACK_LANG,
+      langSource: 'auto',
       projects: [],
       currentId: null,
       page: 'economy',
@@ -86,10 +92,20 @@ export class WorkspaceStore {
   async init(): Promise<void> {
     try {
       const { projects, meta } = await this.storage.loadAll();
-      const lang = meta?.lang ?? this.state.lang;
+      // A language the user chose wins; an auto-detected one is detected again (the browser may have changed);
+      // a stored language without a source predates P2.3 and is kept as the user's setting.
+      const keepStored = !!meta?.lang && meta.langSource !== 'auto';
+      const lang = keepStored ? meta!.lang : this.state.lang;
+      const langSource: LangSource = keepStored ? 'user' : 'auto';
       let list = projects
         .filter((p) => p && typeof p.id === 'string')
-        .map((p) => ({ ...p, ui: { ...defaultUi(), ...p.ui } }))
+        // projects saved before P2.3 get built-in name markers (names themselves are left exactly as stored)
+        .map((p): ProjectDoc => ({
+          ...p,
+          ui: { ...defaultUi(), ...p.ui },
+          builtinNames: p.builtinNames ?? deriveBuiltinNames(p.model, p.players),
+          nameKey: p.nameKey === undefined ? projectNameKey(p.name, p.template) : p.nameKey,
+        }))
         .sort((a, b) => a.createdAt - b.createdAt);
       let currentId = meta?.currentId && list.some((p) => p.id === meta.currentId) ? meta.currentId : (list[0]?.id ?? null);
       if (list.length === 0) {
@@ -100,7 +116,7 @@ export class WorkspaceStore {
         this.metaDirty = true;
       }
       const cur = list.find((p) => p.id === currentId)!;
-      this.set({ ready: true, lang, projects: list, currentId, page: cur.ui.page ?? meta?.page ?? 'economy' });
+      this.set({ ready: true, lang, langSource, projects: list, currentId, page: cur.ui.page ?? meta?.page ?? 'economy' });
       if (this.dirty.size || this.metaDirty) this.schedule();
     } catch (e) {
       // Storage unusable: keep working in memory with the sample, and say so.
@@ -146,7 +162,7 @@ export class WorkspaceStore {
           const p = this.state.projects.find((x) => x.id === id);
           if (p) await this.storage.putProject(p);
         }
-        if (meta) await this.storage.putMeta({ schemaVersion: WORKSPACE_SCHEMA_VERSION, currentId: this.state.currentId, lang: this.state.lang, page: this.state.page });
+        if (meta) await this.storage.putMeta({ schemaVersion: WORKSPACE_SCHEMA_VERSION, currentId: this.state.currentId, lang: this.state.lang, langSource: this.state.langSource, page: this.state.page });
         this.set({ save: { status: 'saved', lastSavedAt: this.now(), error: null } });
       } catch (e) {
         // Keep everything pending so the next change or retry writes it again.
@@ -176,8 +192,9 @@ export class WorkspaceStore {
   }
 
   // --- workspace actions ---------------------------------------------------------
+  /** The user's explicit choice: stored and preferred over the browser language from now on. Projects and runs are untouched. */
   setLang(lang: Lang): void {
-    this.set({ lang });
+    this.set({ lang, langSource: 'user' });
     this.touchMeta();
   }
 
@@ -221,7 +238,8 @@ export class WorkspaceStore {
     const p = this.state.projects.find((x) => x.id === id);
     const trimmed = name.trim();
     if (!p || !trimmed) return;
-    this.replaceProject({ ...p, name: trimmed, model: { ...p.model, name: trimmed }, updatedAt: this.now() });
+    // a name the user typed is kept as typed in every language
+    this.replaceProject({ ...p, name: trimmed, nameKey: null, model: { ...p.model, name: trimmed }, updatedAt: this.now() });
   }
 
   /** Deletes a project. If it was the last one, a fresh sample takes its place. */

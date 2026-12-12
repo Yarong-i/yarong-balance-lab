@@ -4,10 +4,10 @@ import { useStore, useT, useToast, type T } from '../../context.tsx';
 import type { DictKey } from '../../i18n.ts';
 import { parseLinkId, removeElements, setPrerequisiteLevel, updateFacility, addPrerequisite, wouldCreateCycle, type Link } from '../../model/edit.ts';
 import type { ProjectDoc } from '../../model/project.ts';
-import { fieldError, issueText, type ModelIssues } from '../../issues.ts';
+import { fieldError, issueDetail, issueText, type ModelIssues } from '../../issues.ts';
 import { money, num, secs } from '../../format.ts';
 import { Icon } from '../../ui/Icon.tsx';
-import { Btn, Help, NumberField, TextField } from '../../ui/controls.tsx';
+import { Btn, Help, NumberField, TechDetails, TextField } from '../../ui/controls.tsx';
 import { FACILITY_FIELDS, PREREQ_LEVEL_RULE } from './fields.ts';
 import { FACILITY_ICONS, type Selection } from './FlowEditor.tsx';
 
@@ -206,9 +206,10 @@ export function FacilityPanel(props: {
         </select>
       )}
       {facilityIssues.map((i, k) => (
-        <p className="note err" key={k}>
+        <div className="note err" key={k}>
           {issueText(i, t, model)}
-        </p>
+          <TechDetails lines={[issueDetail(i)]} />
+        </div>
       ))}
 
       <hr />
@@ -222,7 +223,7 @@ export function FacilityPanel(props: {
       </div>
       <div className="kv">
         <span>{t('economy.spent')}</span>
-        <span>{props.previewReady && s ? money(s.totalSpent, lang) : '—'}</span>
+        <span>{props.previewReady && s ? money(s.totalSpent, t('unitC')) : '—'}</span>
       </div>
       <Btn icon="copy" small onClick={() => props.onDuplicate(f.id)} testId="panel-duplicate">
         {t('duplicate')}

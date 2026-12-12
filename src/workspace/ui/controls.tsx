@@ -142,6 +142,8 @@ export function TextField(props: {
   ariaLabel?: string;
   testId?: string;
   maxLength?: number;
+  help?: string;
+  placeholder?: string;
 }) {
   const { t } = useT();
   const store = useStore();
@@ -157,6 +159,7 @@ export function TextField(props: {
       type="text"
       className={`${props.compact ? 'text' : ''} ${err ? 'invalid' : ''}`}
       value={text}
+      placeholder={props.placeholder}
       maxLength={props.maxLength ?? 80}
       aria-label={props.ariaLabel ?? props.label}
       data-testid={props.testId}
@@ -177,7 +180,14 @@ export function TextField(props: {
   if (props.compact) return input;
   return (
     <label className="label">
-      {props.label}
+      {props.help ? (
+        <span className="label-line">
+          {props.label}
+          <Help text={props.help} label={props.label} />
+        </span>
+      ) : (
+        props.label
+      )}
       {input}
       {err && <span className="field-error">{err}</span>}
     </label>
@@ -297,6 +307,18 @@ export function Help({ text, label }: { text: string; label?: string }) {
         </span>
       )}
     </button>
+  );
+}
+
+/** Collapsed original (engine / browser) wording behind a plain-language message, for bug reports. */
+export function TechDetails({ lines }: { lines: string[] }) {
+  const { t } = useT();
+  if (lines.length === 0) return null;
+  return (
+    <details className="tech-details" data-testid="tech-details">
+      <summary>{t('techDetails')}</summary>
+      <pre lang="en">{lines.join('\n')}</pre>
+    </details>
   );
 }
 

@@ -10,8 +10,13 @@ export interface WorkspaceMeta {
   schemaVersion: number;
   currentId: string | null;
   lang: Lang;
+  /** 'user': chosen in the switcher (always wins). 'auto': detected from the browser (re-detected on load).
+   *  Missing in files written before P2.3: the stored language is kept as the user's setting. */
+  langSource?: LangSource;
   page?: PageId;
 }
+
+export type LangSource = 'user' | 'auto';
 
 export interface ProjectStorage {
   readonly kind: 'indexeddb' | 'memory';

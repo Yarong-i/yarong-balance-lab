@@ -7,7 +7,7 @@ import { setOptimizer } from '../../model/edit.ts';
 import type { ProjectDoc } from '../../model/project.ts';
 import { effectiveAlgorithm, recommendAlgorithm } from '../../model/problem.ts';
 import { duration, num } from '../../format.ts';
-import { Btn, Help, NumberField, type NumRule } from '../../ui/controls.tsx';
+import { Btn, Help, TechDetails, NumberField, type NumRule } from '../../ui/controls.tsx';
 
 const ALGOS: AlgorithmType[] = ['exhaustive', 'random', 'genetic', 'differential'];
 
@@ -204,7 +204,12 @@ export function RunPanel({ project, combos, blocked }: { project: ProjectDoc; co
           {state.status === 'cancelled' && <p className="note warn">{t('opt.cancelled')}</p>}
         </div>
       )}
-      {mine && state.status === 'error' && <p className="note err">{t('opt.error', { m: state.message })}</p>}
+      {mine && state.status === 'error' && (
+        <div className="note err" data-testid="opt-error">
+          {t('opt.error')}
+          <TechDetails lines={[state.message]} />
+        </div>
+      )}
     </aside>
   );
 }

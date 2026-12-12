@@ -400,8 +400,10 @@ tr.selectable { cursor: pointer; }
 .sel-list li { display: flex; align-items: center; gap: 8px; color: var(--c-text); }
 .toast { display: flex; align-items: center; gap: 16px; }
 .toast-action { border: 1px solid #7a6bc2; background: #4a3f74; color: #fff; border-radius: 7px; padding: 5px 12px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.toast-action:hover:not(:disabled) { background: #5d4f91; }
-.toast-action:disabled { opacity: 0.45; cursor: not-allowed; }
+.toast-action:hover:not([aria-disabled='true']) { background: #5d4f91; }
+.toast-action[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
+.toast-text { display: grid; gap: 3px; min-width: 0; }
+.toast-reason { color: #c9bff0; font-size: var(--fs-sm); }
 
 /* P2.2: buying style cards */
 .strategy-pick { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
@@ -413,3 +415,13 @@ tr.selectable { cursor: pointer; }
 .strategy-option input[type='radio'] { width: 16px; height: 16px; flex: none; padding: 0; margin: 3px 0 0; accent-color: var(--c-accent); cursor: pointer; }
 .strategy-option span { display: grid; gap: 3px; min-width: 0; }
 .strategy-option small { color: var(--c-muted); line-height: 1.5; }
+
+/* P2.3: collapsed technical details behind plain-language errors */
+.tech-details { margin-top: 8px; font-size: var(--fs-sm); opacity: 0.9; }
+.tech-details summary { cursor: pointer; width: fit-content; }
+.tech-details pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; padding: 8px 10px; max-height: 160px; overflow: auto; border-radius: 6px; background: #0000002e; font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+/* P2.3: per-cycle and per-facility tables sit side by side only when both have room */
+@media (max-width: 1599px) {
+  .two.result-tables { grid-template-columns: minmax(0, 1fr); }
+}

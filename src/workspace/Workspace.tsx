@@ -1,6 +1,7 @@
 /** Workspace shell: fixed sidebar, top project path bar, page router, keyboard undo/redo. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useProject, useStore, useT, useToast, useWorkspace, WorkspaceProvider } from './context.tsx';
+import { LANGS } from './locale.ts';
 import type { DictKey } from './i18n.ts';
 import type { PageId } from './model/project.ts';
 import type { WorkspaceStore } from './store/workspaceStore.ts';
@@ -41,7 +42,7 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
   }, [store]);
   return (
     <WorkspaceProvider store={store}>
-      {ready || store.getState().ready ? <Shell /> : <div className="loading-screen">Yarong Balance Lab…</div>}
+      {ready || store.getState().ready ? <Shell /> : <LoadingScreen />}
     </WorkspaceProvider>
   );
 }
@@ -131,10 +132,7 @@ function Sidebar({ active }: { active: PageId }) {
             ariaLabel={t('language')}
             value={ws.lang}
             testId="lang"
-            options={[
-              { value: 'ko', label: '한국어' },
-              { value: 'en', label: 'English' },
-            ]}
+            options={LANGS.map((l) => ({ value: l.id, label: l.native }))}
             onChange={(v) => store.setLang(v)}
           />
         </div>
@@ -258,5 +256,14 @@ function TopBar({ page }: { page: PageId }) {
         )}
       </div>
     </header>
+  );
+}
+
+function LoadingScreen() {
+  const { t } = useT();
+  return (
+    <div className="loading-screen" role="status">
+      {t('brand')} · {t('loading')}
+    </div>
   );
 }

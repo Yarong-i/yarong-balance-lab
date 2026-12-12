@@ -45,7 +45,9 @@ export class OptimizerRunner {
     return this.state.status === 'running';
   }
 
-  start(p: ProjectDoc): void {
+  start(shown: ProjectDoc): void {
+    // the stored document, not the language-localised view the page shows (run inputs are frozen as stored)
+    const p = this.store.getState().projects.find((x) => x.id === shown.id) ?? shown;
     this.stop(false);
     const token = ++this.token;
     const snapshot = snapshotOf(p);

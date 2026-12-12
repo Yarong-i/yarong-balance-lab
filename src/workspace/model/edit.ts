@@ -5,6 +5,7 @@
 import type { BaseSettings, EconomyModel, FacilityDef, PlanStep, RebirthSettings } from '../../engine/index.ts';
 import { readValue, type Target, type VariableSpec, type VariableTarget } from '../../optimizer/index.ts';
 import { autoLayout, nextReadableId, type Lang, type PlayerType, type ProjectContent } from './project.ts';
+import { generatedName, withoutMarker } from './builtinNames.ts';
 
 type Content = ProjectContent;
 
@@ -27,7 +28,15 @@ export function setRebirth<K extends keyof RebirthSettings>(c: Content, key: K, 
 // ---------------------------------------------------------------------------
 
 export function updateFacility(c: Content, id: string, patch: Partial<Omit<FacilityDef, 'id'>>): Content {
-  return withModel(c, { ...c.model, facilities: c.model.facilities.map((f) => (f.id === id ? { ...f, ...patch } : f)) });
+  const next = withModel(c, { ...c.model, facilities: c.model.facilities.map((f) => (f.id === id ? { ...f, ...patch } : f)) });
+  // a renamed sample facility keeps the user's name in every language
+  return 'name' in patch ? { ...next, builtinNames: withoutMarker(c.builtinNames, 'facilities', id) } : next;
+}
+
+/** In-game currency unit (trimmed, at most 12 characters). Empty = the language's default unit. */
+export function setCurrencyUnit(c: Content, unit: string): Content {
+  const u = unit.trim().slice(0, 12);
+  return (c.currencyUnit ?? '') === u ? c : { ...c, currencyUnit: u };
 }
 
 export function newFacility(c: Content, lang: Lang): FacilityDef {
@@ -35,7 +44,7 @@ export function newFacility(c: Content, lang: Lang): FacilityDef {
   const n = Number(id.split('-')[1]);
   return {
     id,
-    name: lang === 'ko' ? `설비 ${n}` : `Facility ${n}`,
+    name: generatedName('facility', lang, { n }),
     baseCost: 100,
     costGrowth: 1.15,
     maxLevel: 10,
@@ -66,7 +75,7 @@ export function duplicateFacility(c: Content, id: string, lang: Lang): { content
   const copy: FacilityDef = {
     ...structuredClone(src),
     id: newId,
-    name: `${src.name} ${lang === 'ko' ? '사본' : 'copy'}`,
+    name: generatedName('copy', lang, { name: src.name }),
   };
   const p = c.layout[id] ?? { x: 0, y: 0 };
   const idx = c.model.facilities.findIndex((f) => f.id === id);
@@ -108,7 +117,7 @@ export function removeFacility(c: Content, id: string): { content: Content; repo
   const layout = { ...c.layout };
   delete layout[id];
   return {
-    content: { model: { ...c.model, facilities }, layout, players, optimizer: { ...c.optimizer, variables, targets } },
+    content: { ...c, model: { ...c.model, facilities }, layout, players, optimizer: { ...c.optimizer, variables, targets } },
     report,
   };
 }
@@ -235,7 +244,7 @@ export function addPlayer(c: Content, lang: Lang): { content: Content; id: strin
   const n = c.players.length + 1;
   const player: PlayerType = {
     id,
-    name: lang === 'ko' ? `플레이어 ${n}` : `Player ${n}`,
+    name: generatedName('player', lang, { n }),
     incomeMultiplier: 1,
     strategy: { type: 'cheapest' },
     seed: 1,
@@ -247,12 +256,13 @@ export function duplicatePlayer(c: Content, id: string, lang: Lang): { content: 
   const src = c.players.find((p) => p.id === id);
   if (!src) return { content: c, id: null };
   const newId = nextReadableId('player', c.players.map((p) => p.id));
-  const copy: PlayerType = { ...structuredClone(src), id: newId, name: `${src.name} ${lang === 'ko' ? '사본' : 'copy'}` };
+  const copy: PlayerType = { ...structuredClone(src), id: newId, name: generatedName('copy', lang, { name: src.name }) };
   return { content: { ...c, players: [...c.players, copy] }, id: newId };
 }
 
 export function updatePlayer(c: Content, id: string, patch: Partial<Omit<PlayerType, 'id'>>): Content {
-  return { ...c, players: c.players.map((p) => (p.id === id ? { ...p, ...patch } : p)) };
+  const next = { ...c, players: c.players.map((p) => (p.id === id ? { ...p, ...patch } : p)) };
+  return 'name' in patch ? { ...next, builtinNames: withoutMarker(c.builtinNames, 'players', id) } : next;
 }
 
 /** Removes a player and the optimization targets attached to it. The last player cannot be removed. */

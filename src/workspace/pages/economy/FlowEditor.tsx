@@ -33,7 +33,7 @@ import type { FacilityStats } from '../../../engine/index.ts';
 import { useStore, useT, useToast } from '../../context.tsx';
 import { addPrerequisite, linkId, moveNode, parseLinkId, wouldCreateCycle, type Link } from '../../model/edit.ts';
 import type { ProjectDoc } from '../../model/project.ts';
-import { num, secsValue } from '../../format.ts';
+import { num, secsValue, unitSuffix } from '../../format.ts';
 import { Icon, type IconName } from '../../ui/Icon.tsx';
 import type { ModelIssues } from '../../issues.ts';
 
@@ -259,7 +259,7 @@ export function FlowEditor(props: {
           icon: FACILITY_ICONS[i % FACILITY_ICONS.length]!,
           locked: !f.purchasable,
           invalid: issues.byFacility.has(f.id),
-          unit: lang === 'ko' ? '원' : ' C',
+          unit: unitSuffix(t('unitC')),
         },
         selected: selection.nodes.includes(f.id),
       };

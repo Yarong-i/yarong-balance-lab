@@ -2,15 +2,15 @@
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useProject, useStore, useT, useToast } from '../../context.tsx';
-import type { DictKey } from '../../i18n.ts';
-import { addFacility, duplicateFacility, newFacility, parseLinkId, relayout, removeElements, setBase, setRebirth, type BulkRemovalReport, type Link } from '../../model/edit.ts';
+import { DICTS, type DictKey } from '../../i18n.ts';
+import { addFacility, duplicateFacility, newFacility, parseLinkId, relayout, removeElements, setBase, setCurrencyUnit, setRebirth, type BulkRemovalReport, type Link } from '../../model/edit.ts';
 import { canonical, type ProjectDoc } from '../../model/project.ts';
 import { playerSimInput } from '../../model/problem.ts';
-import { modelIssues, fieldError, issueText } from '../../issues.ts';
+import { modelIssues, fieldError, issueDetail, issueText } from '../../issues.ts';
 import { secs } from '../../format.ts';
 import { useSimBatch } from '../../useSim.ts';
 import { Icon } from '../../ui/Icon.tsx';
-import { Btn, Heading, Help, NumberField, PanelHead, Seg } from '../../ui/controls.tsx';
+import { Btn, Heading, Help, NumberField, PanelHead, Seg, TechDetails, TextField } from '../../ui/controls.tsx';
 import { BASE_FIELDS } from './fields.ts';
 import { FacilityPanel, unitText } from './FacilityPanel.tsx';
 import { FacilityTable } from './FacilityTable.tsx';
@@ -230,6 +230,7 @@ function Economy() {
                   <li key={k}>{issueText(i, t, model)}</li>
                 ))}
               </ul>
+              <TechDetails lines={issues.all.map(issueDetail)} />
             </div>
           )}
 
@@ -255,6 +256,17 @@ function Economy() {
                   />
                 );
               })}
+            </div>
+            <div className="two">
+              <TextField
+                label={t('b.currencyUnit')}
+                help={t('help.currencyUnit', { def: DICTS[lang].unitC })}
+                placeholder={DICTS[lang].unitC}
+                value={p.currencyUnit ?? ''}
+                maxLength={12}
+                onCommit={(v, k) => store.edit((c) => setCurrencyUnit(c, v), k)}
+                testId="currency-unit"
+              />
             </div>
             <div className="row wrap-row">
               <label className="check">

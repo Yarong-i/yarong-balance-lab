@@ -10,7 +10,7 @@ import type { DictKey } from '../i18n.ts';
 import { canonical, duplicateProject, type PlayerType, type ProjectDoc, type StoredRun } from '../model/project.ts';
 import { candidateModel, candidatesOf, playerSimInput, runStatus } from '../model/problem.ts';
 import { conditionText, metricLabel, metricUnit, varLabel, varUnit } from '../labels.ts';
-import { num, pct, rate, secs, secsValue, signed, signedDelta } from '../format.ts';
+import { num, pct, rate, secs, secsValue, signed, signedDelta, unitSuffix, withUnit } from '../format.ts';
 import { useSimBatch } from '../useSim.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { Btn, Dialog, Heading, Metric, PanelHead, Seg } from '../ui/controls.tsx';
@@ -215,7 +215,7 @@ function Compare({ project: p, run }: { project: ProjectDoc; run: StoredRun }) {
                       <td>{res ? secs(o, lang, prec) : '…'}</td>
                       <td>{res ? secs(n, lang, prec) : '…'}</td>
                       <td className={diff === null ? 'muted' : diff > 0 ? 'pos' : diff < 0 ? 'neg' : ''}>
-                        {res ? (diff === null ? '—' : `${diff > 0 ? '+' : ''}${secsValue(diff, prec)}${lang === 'ko' ? '초' : ' s'}`) : '…'}
+                        {res ? (diff === null ? '—' : withUnit(`${diff > 0 ? '+' : ''}${secsValue(diff, prec)}`, t('sec'))) : '…'}
                       </td>
                     </tr>
                   );
@@ -421,7 +421,7 @@ function FirstTargetCards(props: {
 }
 
 function StepSection({ res, players, candModel }: { res: Record<string, SimulationResult>; players: PlayerType[]; candModel: EconomyModel }) {
-  const { t, lang } = useT();
+  const { t } = useT();
   const pl = players[0]!;
   const names = new Map(candModel.facilities.map((f) => [f.id, f.name]));
   const cycle1 = (r: SimulationResult | undefined) => {
@@ -461,7 +461,7 @@ function StepSection({ res, players, candModel }: { res: Record<string, Simulati
           <span className="new">{t('opt.after')}</span>
         </span>
       </div>
-      <StepCompareChart steps={steps} unit={lang === 'ko' ? '초' : 's'} oldName={t('cmp.original')} newName={t('opt.after')} testId="cmp-step-chart" />
+      <StepCompareChart steps={steps} unit={unitSuffix(t('sec'))} oldName={t('cmp.original')} newName={t('opt.after')} testId="cmp-step-chart" />
     </section>
   );
 }
@@ -565,8 +565,8 @@ function PlayerMetrics({ players, res }: { players: PlayerType[]; res: Record<st
           ])}
           xLabel={t('sim.time')}
           yLabel={t('unitCps')}
-          unit={` ${t('unitCps')}`}
-          xUnit={lang === 'ko' ? '초' : ' s'}
+          unit={unitSuffix(t('unitCps'))}
+          xUnit={unitSuffix(t('sec'))}
         />
       </section>
     </>

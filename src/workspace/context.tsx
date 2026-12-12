@@ -1,9 +1,11 @@
 /** React bindings: store context, translations, toast. */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DICTS, fill, type Dict, type DictKey } from './i18n.ts';
 import type { Lang, ProjectDoc } from './model/project.ts';
 import type { WorkspaceState, WorkspaceStore } from './store/workspaceStore.ts';
 import { OptimizerRunner, type RunnerState } from './store/optimizerRunner.ts';
+import { localizeDoc } from './model/builtinNames.ts';
+import { setFormatLang } from './format.ts';
 
 interface Ctx {
   store: WorkspaceStore;
@@ -47,18 +49,27 @@ export function WorkspaceProvider({ store, children }: { store: WorkspaceStore; 
 function ToastView({ toast: ts, onDone }: { toast: ToastState; onDone: () => void }) {
   useWorkspace();
   const { t } = useT();
+  const reasonId = useId();
   const a = ts.action;
   const ok = !a?.available || a.available();
   return (
     <div className={`toast ${ts.kind === 'err' ? 'err' : ''}`} role="status" data-testid="toast">
-      <span>{ts.msg}</span>
+      <span className="toast-text">
+        {ts.msg}
+        {/* visible text (not only a tooltip), so touch and keyboard users see why the button is inactive */}
+        {a && !ok && (
+          <small className="toast-reason" id={reasonId} data-testid="toast-reason">
+            {t('toast.undoUnavailable')}
+          </small>
+        )}
+      </span>
       {a && (
         <button
           type="button"
           className="toast-action"
           data-testid={a.testId ?? 'toast-action'}
-          disabled={!ok}
-          title={ok ? undefined : t('toast.undoUnavailable')}
+          aria-disabled={!ok}
+          aria-describedby={ok ? undefined : reasonId}
           onClick={() => {
             if (!ok) return;
             a.run();
@@ -92,9 +103,35 @@ export function useToast() {
   return useCtx().toast;
 }
 
+/** Workspace state with built-in sample names shown in the current language (stored data is untouched). */
 export function useWorkspace(): WorkspaceState {
   const store = useStore();
-  return useSyncExternalStore(store.subscribe, store.getState, store.getState);
+  const s = useSyncExternalStore(store.subscribe, store.getState, store.getState);
+  return localizeState(s);
+}
+
+const stateCache = new WeakMap<WorkspaceState, WorkspaceState>();
+function localizeState(s: WorkspaceState): WorkspaceState {
+  let out = stateCache.get(s);
+  if (!out) {
+    const projects = s.projects.map((p) => localizeDoc(p, s.lang));
+    out = projects.every((p, i) => p === s.projects[i]) ? s : { ...s, projects };
+    stateCache.set(s, out);
+  }
+  return out;
+}
+
+/** The dictionary for a language, with the project's own currency unit when it has one. */
+const dictCache = new Map<string, Dict>();
+function dictFor(lang: Lang, unit: string): Dict {
+  const k = `${lang}|${unit}`;
+  let d = dictCache.get(k);
+  if (!d) {
+    const base = DICTS[lang];
+    d = unit ? { ...base, unitC: unit, unitCps: `${unit}/${base.sec}` } : base;
+    dictCache.set(k, d);
+  }
+  return d;
 }
 
 /** The current project (re-renders on every change of it). */
@@ -107,9 +144,17 @@ export function useProject(): ProjectDoc {
 
 export type T = (key: DictKey, vars?: Record<string, string | number>) => string;
 
+/**
+ * Translations for the current language. `{unit}` / `{unitPs}` in any string are the project's currency unit
+ * (and per second). Numbers are formatted for the language (see format.ts).
+ */
 export function useT(): { t: T; lang: Lang; d: Dict } {
-  const { lang } = useWorkspace();
-  const d = DICTS[lang];
-  const t = useCallback<T>((key, vars) => fill(d[key], vars), [d]);
+  const store = useStore();
+  const s = useSyncExternalStore(store.subscribe, store.getState, store.getState);
+  const lang = s.lang;
+  const unit = (s.projects.find((p) => p.id === s.currentId)?.currencyUnit ?? '').trim();
+  const d = dictFor(lang, unit);
+  setFormatLang(lang);
+  const t = useCallback<T>((key, vars) => fill(d[key], { unit: d.unitC, unitPs: d.unitCps, ...vars }), [d]);
   return { t, lang, d };
 }

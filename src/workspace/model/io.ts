@@ -17,6 +17,7 @@ import {
   type PlayerType,
   type ProjectDoc,
 } from './project.ts';
+import { IMPORTED_MODEL_NAME, PLAYER_NAMES, PROJECT_NAMES, deriveBuiltinNames, parseBuiltinNames, projectNameKey } from './builtinNames.ts';
 
 export function exportProject(p: ProjectDoc): string {
   return JSON.stringify(p, null, 2);
@@ -110,16 +111,18 @@ export function importJson(text: string, lang: Lang, now = Date.now()): ImportRe
         kind: PROJECT_KIND,
         schemaVersion: PROJECT_SCHEMA_VERSION,
         id: newId('p'),
-        name: model.name || (lang === 'ko' ? '가져온 모델' : 'Imported model'),
+        name: model.name || IMPORTED_MODEL_NAME[lang],
         createdAt: now,
         updatedAt: now,
         template: 'blank',
         model,
         layout: autoLayout(model),
-        players: [{ id: 'player-1', name: lang === 'ko' ? '일반 플레이어' : 'Regular player', incomeMultiplier: 1, strategy: { type: 'cheapest' }, seed: 1 }],
+        players: [{ id: 'player-1', name: PLAYER_NAMES['regular']![lang], incomeMultiplier: 1, strategy: { type: 'cheapest' }, seed: 1 }],
         optimizer: defaultOptimizer(),
         run: null,
         ui,
+        builtinNames: { facilities: {}, players: { 'player-1': 'regular' } },
+        nameKey: null,
       },
     };
   }
@@ -144,6 +147,12 @@ export function importJson(text: string, lang: Lang, now = Date.now()): ImportRe
       if (layout[k] && isRec(v) && finite(v['x']) && finite(v['y'])) layout[k] = { x: v['x'], y: v['y'] };
     }
   }
+  // built-in name markers: kept from the file, or derived from exact built-in spellings for older files
+  const builtinNames = parseBuiltinNames(data['builtinNames']) ?? deriveBuiltinNames(model, pl.players);
+  const name = typeof data['name'] === 'string' && data['name'].trim() ? data['name'] : model.name || 'Imported';
+  const rawKey = data['nameKey'];
+  const nameKey = rawKey === null ? null : typeof rawKey === 'string' && rawKey in PROJECT_NAMES && projectNameKey(name, rawKey as never) === rawKey ? (rawKey as ProjectDoc['template']) : projectNameKey(name);
+  const currencyUnit = typeof data['currencyUnit'] === 'string' ? data['currencyUnit'].trim().slice(0, 12) : '';
   const ui = defaultUi();
   if (isRec(data['ui'])) {
     const u = data['ui'];
@@ -170,7 +179,7 @@ export function importJson(text: string, lang: Lang, now = Date.now()): ImportRe
       kind: PROJECT_KIND,
       schemaVersion: PROJECT_SCHEMA_VERSION,
       id: typeof data['id'] === 'string' && data['id'] ? data['id'] : newId('p'),
-      name: typeof data['name'] === 'string' && data['name'].trim() ? data['name'] : model.name || 'Imported',
+      name,
       createdAt: finite(data['createdAt']) ? data['createdAt'] : now,
       updatedAt: now,
       template: 'blank',
@@ -180,6 +189,9 @@ export function importJson(text: string, lang: Lang, now = Date.now()): ImportRe
       optimizer: op.optimizer,
       run: runOk ? (structuredClone(run) as unknown as ProjectDoc['run']) : null,
       ui,
+      builtinNames,
+      nameKey,
+      currencyUnit,
     },
   };
 }

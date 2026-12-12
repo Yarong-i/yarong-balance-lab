@@ -1,15 +1,40 @@
-/** Number formatting for the workspace. Missing values are never shown as 0. */
+/**
+ * Number formatting for the workspace (Intl, in the interface language's locale). Display only: values are
+ * rounded for the screen, never in the data. Missing values are never shown as 0.
+ */
 import type { Lang } from './model/project.ts';
+import { localeOf } from './locale.ts';
+import { DICTS } from './i18n.ts';
+
+let LOCALE = 'en-US';
+/** Called with the interface language before rendering (useT does it). */
+export function setFormatLang(lang: Lang): void {
+  LOCALE = localeOf(lang);
+}
+export function formatLocale(): string {
+  return LOCALE;
+}
 
 const nf = new Map<string, Intl.NumberFormat>();
 function fmt(maxFrac: number, minFrac = 0): Intl.NumberFormat {
-  const k = `${maxFrac}:${minFrac}`;
+  const k = `${LOCALE}:${maxFrac}:${minFrac}`;
   let f = nf.get(k);
   if (!f) {
-    f = new Intl.NumberFormat('en-US', { maximumFractionDigits: maxFrac, minimumFractionDigits: minFrac });
+    f = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: maxFrac, minimumFractionDigits: minFrac });
     nf.set(k, f);
   }
   return f;
+}
+
+/** "480원", "480 coins", "480 gold": no space before a Korean unit, a space otherwise. */
+export function withUnit(value: string, unit: string): string {
+  return value + unitSuffix(unit);
+}
+
+/** The text that follows a number for `unit` (chart tooltips etc.): "원", " coins", "" for none. */
+export function unitSuffix(unit: string): string {
+  if (!unit) return '';
+  return /^[\u3131-\uD79D]/.test(unit) ? unit : ` ${unit}`;
 }
 
 export type Precision = 2 | 'full';
@@ -26,10 +51,10 @@ export function num(x: number | null | undefined, maxFrac = 2): string {
 /** Seconds: 2 decimals (fixed) or full precision (up to 10 decimals). */
 export function secs(x: number | null | undefined, lang: Lang, precision: Precision = 2): string {
   if (x === null || x === undefined || Number.isNaN(x)) return '—';
-  const unit = lang === 'ko' ? '초' : ' s';
-  if (!Number.isFinite(x)) return `∞${unit}`;
+  const unit = DICTS[lang].sec;
+  if (!Number.isFinite(x)) return withUnit('∞', unit);
   const s = precision === 'full' ? fmt(10).format(x) : fmt(2, 2).format(x);
-  return `${s}${unit}`;
+  return withUnit(s, unit);
 }
 
 /** Bare seconds value (no unit) for metric cards. */
@@ -39,9 +64,10 @@ export function secsValue(x: number | null | undefined, precision: Precision = 2
   return precision === 'full' ? fmt(10).format(x) : fmt(2, 2).format(x);
 }
 
-export function money(x: number | null | undefined, lang: Lang): string {
+/** An amount with the project's currency unit (`t('unitC')`). The unit is a label only: never converted. */
+export function money(x: number | null | undefined, unit: string): string {
   if (x === null || x === undefined || Number.isNaN(x)) return '—';
-  return lang === 'ko' ? `${num(x)}원` : `${num(x)} C`;
+  return withUnit(num(x), unit);
 }
 
 export function pct(x: number | null | undefined): string {
@@ -63,17 +89,16 @@ export function rate(before: number | null | undefined, after: number | null | u
 }
 
 export function dateTime(ts: number, lang: Lang): string {
-  return new Date(ts).toLocaleString(lang === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return new Date(ts).toLocaleString(localeOf(lang), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 export function clock(ts: number, lang: Lang): string {
-  return new Date(ts).toLocaleTimeString(lang === 'ko' ? 'ko-KR' : 'en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return new Date(ts).toLocaleTimeString(localeOf(lang), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 export function duration(ms: number, lang: Lang): string {
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  const s = ms / 1000;
-  return lang === 'ko' ? `${s.toFixed(1)}초` : `${s.toFixed(1)} s`;
+  if (ms < 1000) return `${fmt(0).format(Math.round(ms))} ms`;
+  return withUnit(fmt(1, 1).format(ms / 1000), DICTS[lang].sec);
 }
 
 /** A signed difference with its unit; times keep two decimals ("+10.00초"), other values are trimmed. */

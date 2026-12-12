@@ -17,6 +17,7 @@ import {
   type Target,
   type VariableSpec,
 } from '../../optimizer/index.ts';
+import { FACILITY_NAMES, PLAYER_NAMES, PROJECT_NAMES, emptyBuiltinNames, projectNameKey, type BuiltinNames } from './builtinNames.ts';
 
 export const PROJECT_KIND = 'yarong-balance-lab/project';
 export const PROJECT_SCHEMA_VERSION = 1;
@@ -101,6 +102,12 @@ export interface ProjectDoc {
   optimizer: OptimizerConfig;
   run: StoredRun | null;
   ui: UiState;
+  /** Names that are still the built-in sample names (shown in the current language). See builtinNames.ts. */
+  builtinNames?: BuiltinNames;
+  /** Set while the project name is still a template title (shown in the current language). */
+  nameKey?: TemplateId | null;
+  /** In-game currency unit shown after amounts ("gold", "💎"). Empty: the language's default unit. Never converted. */
+  currencyUnit?: string;
 }
 
 /** The undoable part of a project. */
@@ -109,10 +116,12 @@ export interface ProjectContent {
   layout: ProjectDoc['layout'];
   players: PlayerType[];
   optimizer: OptimizerConfig;
+  builtinNames?: BuiltinNames;
+  currencyUnit?: string;
 }
 
 export function contentOf(p: ProjectDoc): ProjectContent {
-  return { model: p.model, layout: p.layout, players: p.players, optimizer: p.optimizer };
+  return { model: p.model, layout: p.layout, players: p.players, optimizer: p.optimizer, builtinNames: p.builtinNames, currencyUnit: p.currencyUnit };
 }
 
 // ---------------------------------------------------------------------------
@@ -168,16 +177,11 @@ export function defaultUi(): UiState {
   };
 }
 
-/** "압축기 / Compressor" → language part (example data is bilingual). */
-export function pickLang(name: string, lang: Lang): string {
-  const parts = name.split(' / ');
-  return parts.length === 2 ? parts[lang === 'ko' ? 0 : 1]! : name;
-}
-
+/** A sample model with its facility names in `lang` (stored like that; shown in the current language while unchanged). */
 function localiseModel(model: EconomyModel, lang: Lang, name: string): EconomyModel {
   const m = structuredClone(model);
   m.name = name;
-  m.facilities = m.facilities.map((f) => ({ ...f, name: pickLang(f.name, lang) }));
+  m.facilities = m.facilities.map((f) => ({ ...f, name: FACILITY_NAMES[f.id]?.[lang] ?? f.name }));
   return m;
 }
 
@@ -230,49 +234,36 @@ export function autoLayout(model: EconomyModel): ProjectDoc['layout'] {
 }
 
 const T = {
-  blank: { ko: '새 프로젝트', en: 'New project' },
-  scrap: { ko: '폐품 공장 참고 예제', en: 'Scrap factory sample' },
-  branching: { ko: '분기형 경제 예제', en: 'Branching economy sample' },
-  players: { ko: '복수 플레이어 예제', en: 'Multi-player sample' },
-  player: { ko: '일반 플레이어', en: 'Regular player' },
-  boosted: { ko: '수익 2배 패스', en: '2× income pass' },
-} as const;
+  blank: PROJECT_NAMES.blank,
+  scrap: PROJECT_NAMES.scrap,
+  branching: PROJECT_NAMES.branching,
+  players: PROJECT_NAMES.players,
+  player: PLAYER_NAMES['regular']!,
+  boosted: PLAYER_NAMES['boosted']!,
+};
 
+/** A project template. Its description is the dictionary key `template.note.<id>`. */
 export interface TemplateInfo {
   id: TemplateId;
   title: Record<Lang, string>;
-  note: Record<Lang, string>;
 }
 
 export const TEMPLATES: readonly TemplateInfo[] = [
   {
     id: 'scrap',
     title: T.scrap,
-    note: {
-      ko: '설비 4개를 구매 조건 순서대로 사고 환생합니다. 분류기 가격을 자동으로 맞추는 예시 목표가 들어 있습니다 (모든 조합 계산 시 720원).',
-      en: 'Four facilities bought in requirement order, then rebirth. Includes a sample goal that tunes the sorter price (720 C when every combination is tried).',
-    },
   },
   {
     id: 'branching',
     title: T.branching,
-    note: {
-      ko: '노점·공방·공장·물류센터. 구매 방식이 다른 플레이어 4명이 같은 게임을 서로 다르게 플레이합니다.',
-      en: 'Stall, workshop, factory, logistics hub. Four players with different buying styles play the same game differently.',
-    },
   },
   {
     id: 'players',
     title: T.players,
-    note: {
-      ko: '일반 플레이어와 수익 2배 패스 플레이어를 함께 맞춥니다. 모든 조합을 계산하면 분류기 가격 690원이 가장 좋은 설정입니다.',
-      en: 'Balances a regular player and a 2× income pass player together. Trying every combination finds a sorter price of 690 C as the best setting.',
-    },
   },
   {
     id: 'blank',
     title: T.blank,
-    note: { ko: '설비 없이 기본 설정만으로 시작합니다.', en: 'Start with base settings and no facilities.' },
   },
 ];
 
@@ -290,6 +281,7 @@ function sorterVariable(): VariableSpec {
 
 export function createProject(template: TemplateId, lang: Lang, name?: string, now = Date.now()): ProjectDoc {
   const title = name ?? TEMPLATES.find((t) => t.id === template)!.title[lang];
+  const builtinNames = emptyBuiltinNames();
   let model: EconomyModel;
   let players: PlayerType[];
   const optimizer = defaultOptimizer();
@@ -326,7 +318,7 @@ export function createProject(template: TemplateId, lang: Lang, name?: string, n
       break;
     case 'branching': {
       model = localiseModel(branchingExample.model, lang, title);
-      const names = lang === 'ko' ? ['A 즉시 구매형', 'B 투자 효율형', 'C 지정 순서형', 'D 무작위형'] : ['A Cheapest', 'B Efficiency', 'C Ordered', 'D Random'];
+      const names = ['style-a', 'style-b', 'style-c', 'style-d'].map((k) => PLAYER_NAMES[k]![lang]);
       players = [
         { id: 'player-1', name: names[0]!, incomeMultiplier: 1, strategy: { type: 'cheapest' }, seed: 1 },
         { id: 'player-2', name: names[1]!, incomeMultiplier: 1, strategy: { type: 'efficiency' }, seed: 1 },
@@ -349,6 +341,12 @@ export function createProject(template: TemplateId, lang: Lang, name?: string, n
       players = [{ id: 'player-1', name: T.player[lang], incomeMultiplier: 1, strategy: { type: 'cheapest' }, seed: 1 }];
       break;
   }
+  // remember which names are the built-in ones, so they follow the interface language until renamed
+  for (const f of model.facilities) if (FACILITY_NAMES[f.id]?.[lang] === f.name) builtinNames.facilities[f.id] = f.id;
+  for (const pl of players) {
+    const key = Object.keys(PLAYER_NAMES).find((k) => PLAYER_NAMES[k]![lang] === pl.name);
+    if (key) builtinNames.players[pl.id] = key;
+  }
   const ui = defaultUi();
   ui.selectedFacilityId = model.facilities[1]?.id ?? model.facilities[0]?.id ?? null;
   ui.selectedPlayerId = players[0]!.id;
@@ -367,6 +365,8 @@ export function createProject(template: TemplateId, lang: Lang, name?: string, n
     optimizer,
     run: null,
     ui,
+    builtinNames,
+    nameKey: projectNameKey(title, template) === template ? template : null,
   };
 }
 
@@ -375,6 +375,7 @@ export function duplicateProject(p: ProjectDoc, name: string, now = Date.now()):
   copy.id = newId('p');
   copy.name = name;
   copy.model.name = name;
+  copy.nameKey = projectNameKey(name);
   copy.createdAt = now;
   copy.updatedAt = now;
   // Run results belong to the project they were computed for (see the duplicate dialog hint).

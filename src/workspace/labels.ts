@@ -42,7 +42,7 @@ export function metricLabel(m: MetricRef, model: EconomyModel, t: T): string {
 }
 
 export function metricUnit(m: MetricRef, t: T): string {
-  return m.kind === 'purchaseCount' ? (t('sec') === '초' ? '회' : '') : t('sec');
+  return m.kind === 'purchaseCount' ? t('unitCount') : t('sec');
 }
 
 export function conditionText(tg: Target, _t?: T): string {

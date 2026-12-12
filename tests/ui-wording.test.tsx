@@ -123,10 +123,16 @@ describe('toast undo (P2.2)', () => {
     fireEvent.click(document.querySelector('.react-flow__node[data-id="final-unit"]') as HTMLElement);
     fireEvent.keyDown(document.body, { key: 'Delete' });
     const undo = screen.getByTestId('toast-undo') as HTMLButtonElement;
-    expect(undo.disabled).toBe(false);
+    expect(undo.getAttribute('aria-disabled')).toBe('false');
+    expect(screen.queryByTestId('toast-reason')).toBeNull();
     act(() => store.edit((c) => updateFacility(c, 'compressor', { baseCost: 71 })));
-    expect((screen.getByTestId('toast-undo') as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId('toast-undo').getAttribute('title')).toContain('Ctrl+Z');
+    // P2.3: still focusable, with the reason as visible text tied to the button (touch and keyboard)
+    const off = screen.getByTestId('toast-undo');
+    expect(off.getAttribute('aria-disabled')).toBe('true');
+    expect((off as HTMLButtonElement).disabled).toBe(false);
+    const reason = screen.getByTestId('toast-reason');
+    expect(reason.textContent).toContain('Ctrl+Z');
+    expect(off.getAttribute('aria-describedby')).toBe(reason.id);
     fireEvent.click(screen.getByTestId('toast-undo'));
     expect(store.current!.model.facilities.map((f) => f.id)).not.toContain('final-unit');
   });

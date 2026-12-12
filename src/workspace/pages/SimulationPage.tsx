@@ -5,11 +5,11 @@ import { useProject, useStore, useT, type T } from '../context.tsx';
 import type { DictKey } from '../i18n.ts';
 import { canonical, type PlayerType, type ProjectDoc } from '../model/project.ts';
 import { effectiveMultiplier, playerSimInput } from '../model/problem.ts';
-import { issueText, modelIssues } from '../issues.ts';
-import { duration, money, num, secs, secsValue, type Precision } from '../format.ts';
+import { issueDetail, issueText, modelIssues } from '../issues.ts';
+import { duration, money, num, secs, secsValue, unitSuffix, type Precision } from '../format.ts';
 import { useSimBatch } from '../useSim.ts';
 import { Icon, STRATEGY_ICON } from '../ui/Icon.tsx';
-import { Btn, Heading, Help, Metric, PanelHead, Seg } from '../ui/controls.tsx';
+import { Btn, Heading, Help, Metric, PanelHead, Seg, TechDetails } from '../ui/controls.tsx';
 import { IncomeChart, SERIES, StepChart } from '../ui/charts.tsx';
 import { FACILITY_ICONS } from './economy/FlowEditor.tsx';
 
@@ -116,7 +116,8 @@ export function SimulationPage() {
         t={t}
         lang={lang}
         invalidModel={issues.all.length > 0 ? issues.all.map((i) => issueText(i, t, model)) : null}
-        playerIssue={playerIssues[0]?.message ?? null}
+        details={[...issues.all, ...playerIssues].map(issueDetail)}
+        playerIssue={playerIssues[0] ? issueText(playerIssues[0], t, model) : null}
         error={sim.status === 'error' ? sim.error : null}
         result={r}
         onEconomy={() => store.setPage('economy')}
@@ -128,7 +129,7 @@ export function SimulationPage() {
   );
 }
 
-function StatusLine(props: { t: T; lang: 'ko' | 'en'; invalidModel: string[] | null; playerIssue: string | null; error: string | null; result: SimulationResult | null; onEconomy: () => void }) {
+function StatusLine(props: { t: T; lang: 'ko' | 'en'; invalidModel: string[] | null; details: string[]; playerIssue: string | null; error: string | null; result: SimulationResult | null; onEconomy: () => void }) {
   const { t } = props;
   if (props.invalidModel)
     return (
@@ -139,6 +140,7 @@ function StatusLine(props: { t: T; lang: 'ko' | 'en'; invalidModel: string[] | n
             <li key={i}>{m}</li>
           ))}
         </ul>
+        <TechDetails lines={props.details} />
         <Btn small icon="network" onClick={props.onEconomy}>
           {t('page.economy')}
         </Btn>
@@ -146,15 +148,17 @@ function StatusLine(props: { t: T; lang: 'ko' | 'en'; invalidModel: string[] | n
     );
   if (props.playerIssue)
     return (
-      <p className="note err" data-testid="sim-status">
+      <div className="note err" data-testid="sim-status">
         {t('sim.playerInvalid', { msg: props.playerIssue })}
-      </p>
+        <TechDetails lines={props.details} />
+      </div>
     );
   if (props.error)
     return (
-      <p className="note err" data-testid="sim-status">
-        {t('sim.error', { msg: props.error })}
-      </p>
+      <div className="note err" data-testid="sim-status">
+        {t('sim.error')}
+        <TechDetails lines={[props.error]} />
+      </div>
     );
   const reason = props.result?.summary.endReason;
   if (!reason || reason === 'goal-reached') return null;
@@ -235,7 +239,7 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
         <Metric compact icon="clock" label={t('sim.avgWait')} value={secsValue(events.length ? s.waits.averageWaitSeconds : null, prec)} unit={t('sec')} />
         <Metric compact icon="coin" label={t('money.earned')} value={num(s.totals.produced)} unit={t('unitC')} />
         <Metric compact icon="coin" label={t('money.final')} value={num(s.totals.finalCurrency)} unit={t('unitC')} />
-        <Metric compact icon="box" label={t('sim.purchases')} value={num(s.purchaseCount, 0)} unit={lang === 'ko' ? '회' : ''} />
+        <Metric compact icon="box" label={t('sim.purchases')} value={num(s.purchaseCount, 0)} unit={t('unitCount')} />
       </div>
 
       <PanelHead title={t('sim.cycles')}>
@@ -257,7 +261,7 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
               <span className="new">{t('sim.cumCycle')}</span>
             </span>
           </div>
-          <StepChart steps={steps} unit={lang === 'ko' ? '초' : 's'} xLabel={t('sim.cumCycle')} testId="step-chart" />
+          <StepChart steps={steps} unit={unitSuffix(t('sec'))} xLabel={t('sim.cumCycle')} testId="step-chart" />
         </section>
       )}
       <section className="panel clip-children">
@@ -320,14 +324,14 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
           rebirths={s.rebirths.map((c) => c.endTime)}
           xLabel={t('sim.time')}
           yLabel={t('unitCps')}
-          unit={` ${t('unitCps')}`}
-          xUnit={lang === 'ko' ? '초' : ' s'}
+          unit={unitSuffix(t('unitCps'))}
+          xUnit={unitSuffix(t('sec'))}
         />
       </section>
 
       <MoneyFlow totals={s.totals} reset={model.rebirth.resetCurrency} />
 
-      <div className="two">
+      <div className="two result-tables">
         <section className="panel clip-children">
           <PanelHead title={t('sim.cycles')} />
           {s.rebirths.length === 0 ? (
@@ -352,8 +356,8 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
                       <td>{secs(c.endTime, lang, prec)}</td>
                       <td>{secs(c.durationSeconds, lang, prec)}</td>
                       <td>{num(c.purchaseCount, 0)}</td>
-                      <td>{money(c.cost, lang)}</td>
-                      {model.rebirth.resetCurrency && <td>{money(c.currencyLost, lang)}</td>}
+                      <td>{money(c.cost, t('unitC'))}</td>
+                      {model.rebirth.resetCurrency && <td>{money(c.currencyLost, t('unitC'))}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -379,7 +383,7 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
                     <td>{names.get(f.facilityId) ?? f.facilityId}</td>
                     <td className={f.firstPurchaseTime === null ? 'muted' : ''}>{f.firstPurchaseTime === null ? t('sim.never') : secs(f.firstPurchaseTime, lang, prec)}</td>
                     <td>{num(f.purchaseCount, 0)}</td>
-                    <td>{money(f.totalSpent, lang)}</td>
+                    <td>{money(f.totalSpent, t('unitC'))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -449,8 +453,8 @@ function Comparison({ project, results, prec }: { project: ProjectDoc; results: 
           series={rows.filter((x) => x.r).map((x) => ({ key: x.pl.id, name: x.pl.name, points: x.r!.incomeSeries ?? [], color: x.color }))}
           xLabel={t('sim.time')}
           yLabel={t('unitCps')}
-          unit={` ${t('unitCps')}`}
-          xUnit={lang === 'ko' ? '초' : ' s'}
+          unit={unitSuffix(t('unitCps'))}
+          xUnit={unitSuffix(t('sec'))}
         />
       </section>
     </div>

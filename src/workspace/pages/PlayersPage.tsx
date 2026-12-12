@@ -6,7 +6,7 @@ import type { DictKey } from '../i18n.ts';
 import { addPlayer, duplicatePlayer, removePlayer, setPlan, updatePlayer } from '../model/edit.ts';
 import { canonical, type PlayerType, type ProjectDoc } from '../model/project.ts';
 import { effectiveMultiplier, playerSimInput } from '../model/problem.ts';
-import { modelIssues } from '../issues.ts';
+import { issueText, modelIssues } from '../issues.ts';
 import { num, secsValue } from '../format.ts';
 import { useSimBatch } from '../useSim.ts';
 import { Icon, STRATEGY_ICON } from '../ui/Icon.tsx';
@@ -179,7 +179,7 @@ function PlayerInfo({ project, player, onDelete }: { project: ProjectDoc; player
           help={t('help.seed')}
           value={player.seed}
           rule={{ integer: true, min: 0, max: 0xffffffff }}
-          error={seedErr?.message ?? null}
+          error={seedErr ? issueText(seedErr, t, project.model) : null}
           onCommit={(v, k) => v !== null && store.edit((c) => updatePlayer(c, player.id, { seed: v }), k)}
           testId="player-seed"
         />
@@ -228,7 +228,10 @@ function PlanEditor({ project, player, plan }: { project: ProjectDoc; player: Pl
   const { t } = useT();
   const model = project.model;
   const issues = validateOptions(model, player);
-  const stepErr = (i: number) => issues.find((x) => x.path.startsWith(`options.strategy.plan[${i}]`))?.message ?? null;
+  const stepErr = (i: number) => {
+    const issue = issues.find((x) => x.path.startsWith(`options.strategy.plan[${i}]`));
+    return issue ? issueText(issue, t, model) : null;
+  };
   const save = (next: PlanStep[], key: string | null = null) => store.edit((c) => setPlan(c, player.id, next), key);
   const names = new Map(model.facilities.map((f) => [f.id, f.name]));
   return (

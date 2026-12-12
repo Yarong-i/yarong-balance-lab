@@ -8,7 +8,12 @@ import { playerSimInput } from '../model/problem.ts';
 import { dateTime, num, secsValue } from '../format.ts';
 import { useSimBatch } from '../useSim.ts';
 import { Icon } from '../ui/Icon.tsx';
-import { Btn, Dialog, Heading, PanelHead } from '../ui/controls.tsx';
+import { Btn, Dialog, Heading, PanelHead, TechDetails } from '../ui/controls.tsx';
+import { issueDetail, issueText } from '../issues.ts';
+import type { EconomyModel } from '../../engine/index.ts';
+
+/** Stand-in for labels when an imported file's model is too broken to name its facilities. */
+const EMPTY_MODEL = { facilities: [] } as unknown as EconomyModel;
 
 type DialogState =
   | { kind: 'new' }
@@ -40,7 +45,9 @@ export function ProjectsPage() {
     return first ? secsValue(first.endTime) : null;
   };
 
-  const doExport = (p: ProjectDoc) => {
+  const doExport = (shown: ProjectDoc) => {
+    // export exactly what is stored (names as stored, plus which of them are built-in sample names)
+    const p = store.getState().projects.find((x) => x.id === shown.id) ?? shown;
     const blob = new Blob([exportProject(p)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -157,7 +164,7 @@ export function ProjectsPage() {
       {tpl && cur.template !== 'blank' && (
         <p className="foot">
           <Icon name="layers" size={14} />
-          {tpl.note[lang]}
+          {t(`template.note.${tpl.id}` as DictKey)}
         </p>
       )}
 
@@ -201,7 +208,7 @@ function NewProjectDialog({ onClose }: { onClose: () => void }) {
               onClick={() => setTemplate(x.id)}
             >
               <strong>{x.title[lang]}</strong>
-              <small>{x.note[lang]}</small>
+              <small>{t(`template.note.${x.id}` as DictKey)}</small>
             </button>
           ))}
         </div>
@@ -295,14 +302,8 @@ function DeleteDialog({ id, onClose }: { id: string; onClose: () => void }) {
 
 function importErrorText(e: ImportError, t: ReturnType<typeof useT>['t']): string {
   switch (e.code) {
-    case 'invalid-json':
-      return t('import.err.invalid-json', { detail: e.detail });
     case 'newer-version':
       return t('import.err.newer-version', { version: e.version });
-    case 'invalid-players':
-      return t('import.err.invalid-players', { detail: e.detail });
-    case 'invalid-optimizer':
-      return t('import.err.invalid-optimizer', { detail: e.detail });
     default:
       return t(`import.err.${e.code}` as DictKey);
   }
@@ -327,13 +328,12 @@ function ImportDialog({ result, fileName, onClose }: { result: ImportResult; fil
           {e.code === 'invalid-model' && (
             <ul>
               {e.issues.slice(0, 12).map((i, k) => (
-                <li key={k}>
-                  <span className="mono">{i.path}</span> — {i.message}
-                </li>
+                <li key={k}>{issueText(i, t, EMPTY_MODEL)}</li>
               ))}
               {e.issues.length > 12 && <li>… +{e.issues.length - 12}</li>}
             </ul>
           )}
+          <TechDetails lines={e.code === 'invalid-model' ? e.issues.map(issueDetail) : 'detail' in e ? [e.detail] : []} />
         </div>
         <p className="field-hint">{t('import.untouched')}</p>
         <div className="actions end">
