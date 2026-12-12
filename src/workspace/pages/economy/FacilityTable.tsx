@@ -1,15 +1,14 @@
 /** Table editor over the same model as the node editor. */
-import { useStore, useT, useToast } from '../../context.tsx';
+import { useStore, useT } from '../../context.tsx';
 import type { DictKey } from '../../i18n.ts';
-import { duplicateFacility, removeFacility, updateFacility } from '../../model/edit.ts';
+import { duplicateFacility, updateFacility, type Link } from '../../model/edit.ts';
 import type { ProjectDoc } from '../../model/project.ts';
 import { fieldError, type ModelIssues } from '../../issues.ts';
 import { Btn, Help, NumberField, TextField } from '../../ui/controls.tsx';
 import { FACILITY_FIELDS } from './fields.ts';
 
-export function FacilityTable({ project, issues }: { project: ProjectDoc; issues: ModelIssues }) {
+export function FacilityTable({ project, issues, onDelete }: { project: ProjectDoc; issues: ModelIssues; onDelete: (facilityIds: string[], links: Link[]) => void }) {
   const store = useStore();
-  const toast = useToast();
   const { t, lang } = useT();
   const model = project.model;
   const names = new Map(model.facilities.map((f) => [f.id, f.name]));
@@ -105,16 +104,7 @@ export function FacilityTable({ project, issues }: { project: ProjectDoc; issues
                       icon="trash"
                       title={t('delete')}
                       testId={`row-delete-${i}`}
-                      onClick={() => {
-                        let rep = { prerequisites: 0, planSteps: 0, variables: 0, targets: 0 };
-                        store.edit((c) => {
-                          const r = removeFacility(c, f.id);
-                          rep = r.report;
-                          return r.content;
-                        });
-                        store.setUi({ selectedFacilityId: null });
-                        toast(t('economy.removed', { name: f.name, pre: rep.prerequisites, plan: rep.planSteps, v: rep.variables, t: rep.targets }));
-                      }}
+                      onClick={() => onDelete([f.id], [])}
                     />
                   </div>
                 </td>

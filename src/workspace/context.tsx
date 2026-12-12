@@ -8,18 +8,25 @@ import { OptimizerRunner, type RunnerState } from './store/optimizerRunner.ts';
 interface Ctx {
   store: WorkspaceStore;
   runner: OptimizerRunner;
-  toast: (msg: string, kind?: 'info' | 'err') => void;
+  toast: (msg: string, kind?: 'info' | 'err', action?: ToastAction) => void;
+}
+
+/** A button inside the toast, e.g. "Undo" right after a deletion. */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+  testId?: string;
 }
 
 const WsContext = createContext<Ctx | null>(null);
 
 export function WorkspaceProvider({ store, children }: { store: WorkspaceStore; children: ReactNode }) {
-  const [toastState, setToast] = useState<{ msg: string; kind: 'info' | 'err'; id: number } | null>(null);
+  const [toastState, setToast] = useState<{ msg: string; kind: 'info' | 'err'; id: number; action?: ToastAction } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const toast = useCallback((msg: string, kind: 'info' | 'err' = 'info') => {
+  const toast = useCallback((msg: string, kind: 'info' | 'err' = 'info', action?: ToastAction) => {
     if (timer.current) clearTimeout(timer.current);
-    setToast({ msg, kind, id: Date.now() });
-    timer.current = setTimeout(() => setToast(null), kind === 'err' ? 5000 : 3200);
+    setToast({ msg, kind, id: Date.now(), action });
+    timer.current = setTimeout(() => setToast(null), action ? 7000 : kind === 'err' ? 5000 : 3200);
   }, []);
   const runner = useMemo(() => new OptimizerRunner(store), [store]);
   useEffect(() => () => runner.dispose(), [runner]);
@@ -29,7 +36,20 @@ export function WorkspaceProvider({ store, children }: { store: WorkspaceStore; 
       {children}
       {toastState && (
         <div className={`toast ${toastState.kind === 'err' ? 'err' : ''}`} role="status" data-testid="toast" key={toastState.id}>
-          {toastState.msg}
+          <span>{toastState.msg}</span>
+          {toastState.action && (
+            <button
+              type="button"
+              className="toast-action"
+              data-testid={toastState.action.testId ?? 'toast-action'}
+              onClick={() => {
+                toastState.action!.run();
+                setToast(null);
+              }}
+            >
+              {toastState.action.label}
+            </button>
+          )}
         </div>
       )}
     </WsContext.Provider>

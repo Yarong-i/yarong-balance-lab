@@ -113,6 +113,60 @@ export function removeFacility(c: Content, id: string): { content: Content; repo
   };
 }
 
+export interface Link {
+  /** the prerequisite facility */
+  source: string;
+  /** the facility that requires it */
+  target: string;
+}
+
+export interface BulkRemovalReport extends RemovalReport {
+  /** facilities removed */
+  facilities: number;
+  /** links removed explicitly (links attached to removed facilities, both directions, are counted in `prerequisites`) */
+  links: number;
+  /** names of the removed facilities, in model order */
+  names: string[];
+}
+
+/**
+ * Removes facilities and links in one step (one undo unit). Facility removal reuses `removeFacility`'s
+ * reference clean-up; an explicit link removes only that prerequisite and keeps both facilities.
+ */
+export function removeElements(c: Content, facilityIds: readonly string[], links: readonly Link[]): { content: Content; report: BulkRemovalReport } {
+  const drop = new Set(facilityIds.filter((id) => c.model.facilities.some((f) => f.id === id)));
+  const report: BulkRemovalReport = { facilities: 0, links: 0, prerequisites: 0, planSteps: 0, variables: 0, targets: 0, names: [] };
+  let cur = c;
+  for (const l of links) {
+    if (drop.has(l.source) || drop.has(l.target)) continue;
+    const target = cur.model.facilities.find((f) => f.id === l.target);
+    if (!target?.prerequisites.some((p) => p.facilityId === l.source)) continue;
+    cur = removePrerequisite(cur, l.target, l.source);
+    report.links++;
+  }
+  for (const f of c.model.facilities) {
+    if (!drop.has(f.id)) continue;
+    // links attached to the facility: its own prerequisites (still present) plus those of its dependents
+    const own = cur.model.facilities.find((x) => x.id === f.id)?.prerequisites.length ?? 0;
+    const r = removeFacility(cur, f.id);
+    cur = r.content;
+    report.facilities++;
+    report.names.push(f.name || f.id);
+    report.prerequisites += own + r.report.prerequisites;
+    report.planSteps += r.report.planSteps;
+    report.variables += r.report.variables;
+    report.targets += r.report.targets;
+  }
+  return { content: cur, report };
+}
+
+/** Edge id used by the node editor: "source->target". */
+export const linkId = (l: Link): string => `${l.source}->${l.target}`;
+export function parseLinkId(id: string): Link | null {
+  const i = id.indexOf('->');
+  return i > 0 ? { source: id.slice(0, i), target: id.slice(i + 2) } : null;
+}
+
 /** Facilities that `id` requires, transitively. */
 function requiredBy(model: EconomyModel, id: string): Set<string> {
   const byId = new Map(model.facilities.map((f) => [f.id, f]));

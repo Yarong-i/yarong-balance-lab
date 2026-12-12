@@ -2,14 +2,14 @@
 import type { FacilityStats } from '../../../engine/index.ts';
 import { useStore, useT, useToast, type T } from '../../context.tsx';
 import type { DictKey } from '../../i18n.ts';
-import { duplicateFacility, removeFacility, removePrerequisite, setPrerequisiteLevel, updateFacility, addPrerequisite, wouldCreateCycle } from '../../model/edit.ts';
+import { parseLinkId, removeElements, setPrerequisiteLevel, updateFacility, addPrerequisite, wouldCreateCycle, type Link } from '../../model/edit.ts';
 import type { ProjectDoc } from '../../model/project.ts';
 import { fieldError, issueText, type ModelIssues } from '../../issues.ts';
 import { money, num, secs } from '../../format.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Btn, Help, NumberField, TextField } from '../../ui/controls.tsx';
 import { FACILITY_FIELDS, PREREQ_LEVEL_RULE } from './fields.ts';
-import { FACILITY_ICONS } from './FlowEditor.tsx';
+import { FACILITY_ICONS, type Selection } from './FlowEditor.tsx';
 
 export function unitText(u: string, t: T): string | undefined {
   if (u === 'C') return t('unitC');
@@ -24,8 +24,9 @@ export function FacilityPanel(props: {
   issues: ModelIssues;
   stats: FacilityStats | null;
   previewReady: boolean;
-  selectedEdge: string | null;
-  onSelectEdge: (id: string | null) => void;
+  selection: Selection;
+  onDelete: (facilityIds: string[], links: Link[]) => void;
+  onDuplicate: (id: string) => void;
 }) {
   const { project, issues } = props;
   const store = useStore();
@@ -33,8 +34,45 @@ export function FacilityPanel(props: {
   const { t, lang } = useT();
   const model = project.model;
 
-  if (props.selectedEdge) {
-    const [from, to] = props.selectedEdge.split('->') as [string, string];
+  const sel = props.selection;
+  const links = sel.edges.map(parseLinkId).filter((l): l is Link => l !== null);
+  if (sel.nodes.length + links.length > 1) {
+    const impact = removeElements(project, sel.nodes, links).report;
+    const nm = (id: string) => model.facilities.find((x) => x.id === id)?.name ?? id;
+    return (
+      <aside className="panel pad fields" data-testid="multi-panel">
+        <div className="row">
+          <span className="ic">
+            <Icon name="layers" />
+          </span>
+          <h2>{t('economy.multiTitle')}</h2>
+        </div>
+        <p data-testid="multi-count">{t('economy.selectedN', { f: sel.nodes.length, l: links.length })}</p>
+        <ul className="sel-list">
+          {sel.nodes.map((id) => (
+            <li key={id}>
+              <Icon name="box" size={14} /> {nm(id)}
+            </li>
+          ))}
+          {links.map((l) => (
+            <li key={`${l.source}->${l.target}`}>
+              <Icon name="arrow" size={14} /> {nm(l.source)} → {nm(l.target)}
+            </li>
+          ))}
+        </ul>
+        <p className="field-hint">{t('economy.multiHint')}</p>
+        <DeleteBlock
+          label={t('economy.deleteSelected')}
+          impact={sel.nodes.length ? t('economy.impact', { pre: impact.prerequisites, plan: impact.planSteps, v: impact.variables, t: impact.targets }) : t('economy.impactLinks')}
+          onClick={() => props.onDelete(sel.nodes, links)}
+          testId="multi-delete"
+        />
+      </aside>
+    );
+  }
+
+  if (sel.nodes.length === 0 && links.length === 1) {
+    const { source: from, target: to } = links[0]!;
     const target = model.facilities.find((f) => f.id === to);
     const source = model.facilities.find((f) => f.id === from);
     const pre = target?.prerequisites.find((p) => p.facilityId === from);
@@ -58,17 +96,7 @@ export function FacilityPanel(props: {
             onCommit={(v, k) => v !== null && store.edit((c) => setPrerequisiteLevel(c, to, from, v), k)}
             testId="edge-level"
           />
-          <Btn
-            kind="danger"
-            icon="trash"
-            onClick={() => {
-              store.edit((c) => removePrerequisite(c, to, from));
-              props.onSelectEdge(null);
-            }}
-            testId="edge-remove"
-          >
-            {t('economy.removeEdge')}
-          </Btn>
+          <DeleteBlock label={t('economy.removeEdge')} icon="close" impact={t('economy.impactLinks')} onClick={() => props.onDelete([], [{ source: from, target: to }])} testId="edge-remove" />
         </aside>
       );
     }
@@ -91,6 +119,7 @@ export function FacilityPanel(props: {
   const addable = others.filter((o) => !wouldCreateCycle(model, f.id, o.id));
   const facilityIssues = (issues.byFacility.get(f.id) ?? []).filter((i) => !FACILITY_FIELDS.some((ff) => i.path === `${base}.${ff.key}`) && !i.path.includes('.prerequisites['));
   const s = props.stats;
+  const impact = removeElements(project, [f.id], []).report;
 
   return (
     <aside className="panel pad fields" data-testid="facility-panel">
@@ -140,7 +169,7 @@ export function FacilityPanel(props: {
               error={fieldError(issues, `${base}.prerequisites[${j}].level`, t, model)}
               onCommit={(v, k) => v !== null && store.edit((c) => setPrerequisiteLevel(c, f.id, p.facilityId, v), k)}
             />
-            <Btn kind="plain" small icon="close" title={t('economy.removeEdge')} onClick={() => store.edit((c) => removePrerequisite(c, f.id, p.facilityId))} />
+            <Btn kind="plain" small icon="close" title={t('economy.unlinkOf', { from: src?.name ?? p.facilityId, to: f.name })} onClick={() => props.onDelete([], [{ source: p.facilityId, target: f.id }])} testId="prereq-remove" />
           </div>
         );
       })}
@@ -195,42 +224,30 @@ export function FacilityPanel(props: {
         <span>{t('economy.spent')}</span>
         <span>{props.previewReady && s ? money(s.totalSpent, lang) : '—'}</span>
       </div>
-      <div className="row">
-        <Btn
-          icon="copy"
-          small
-          onClick={() => {
-            let nid: string | null = null;
-            store.edit((c) => {
-              const r = duplicateFacility(c, f.id, lang);
-              nid = r.newId;
-              return r.content;
-            });
-            if (nid) store.setUi({ selectedFacilityId: nid });
-          }}
-          testId="panel-duplicate"
-        >
-          {t('duplicate')}
-        </Btn>
-        <Btn
-          icon="trash"
-          small
-          kind="danger"
-          onClick={() => {
-            let rep = { prerequisites: 0, planSteps: 0, variables: 0, targets: 0 };
-            store.edit((c) => {
-              const r = removeFacility(c, f.id);
-              rep = r.report;
-              return r.content;
-            });
-            store.setUi({ selectedFacilityId: null });
-            toast(t('economy.removed', { name: f.name, pre: rep.prerequisites, plan: rep.planSteps, v: rep.variables, t: rep.targets }));
-          }}
-          testId="panel-delete"
-        >
-          {t('delete')}
-        </Btn>
-      </div>
+      <Btn icon="copy" small onClick={() => props.onDuplicate(f.id)} testId="panel-duplicate">
+        {t('duplicate')}
+      </Btn>
+      <hr />
+      <DeleteBlock
+        label={t('economy.deleteFacility')}
+        impact={t('economy.impact', { pre: impact.prerequisites, plan: impact.planSteps, v: impact.variables, t: impact.targets })}
+        onClick={() => props.onDelete([f.id], [])}
+        testId="panel-delete"
+      />
     </aside>
+  );
+}
+
+/** Trash button for the panel bottom, with what else the deletion cleans up. */
+function DeleteBlock(props: { label: string; impact: string; onClick: () => void; testId: string; icon?: 'trash' | 'close' }) {
+  return (
+    <div className="delete-block">
+      <Btn kind="danger" icon={props.icon ?? 'trash'} onClick={props.onClick} testId={props.testId}>
+        {props.label}
+      </Btn>
+      <small className="muted" data-testid={`${props.testId}-impact`}>
+        {props.impact}
+      </small>
+    </div>
   );
 }

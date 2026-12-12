@@ -111,7 +111,8 @@ describe('economy editor (P2-B)', () => {
     expect(c.optimizer.variables).toHaveLength(0); // the sample's variable targets the sorter
     const plan = c.players[0]!.strategy.type === 'ordered' ? c.players[0]!.strategy.plan : [];
     expect(plan.some((s) => s.facilityId === 'sorter')).toBe(false);
-    expect(screen.getByTestId('toast').textContent).toContain('선행 조건 1개');
+    expect(screen.getByTestId('toast').textContent).toContain('선행 조건 2개'); // links in both directions (P2.1)
+    expect(screen.getByTestId('toast-undo')).toBeTruthy();
     act(() => void store.undo());
     expect(JSON.stringify(store.current!.model)).toBe(before);
   });

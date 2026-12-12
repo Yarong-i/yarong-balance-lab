@@ -13,6 +13,7 @@ npm install
 npm run dev        # http://localhost:5173/
 npm test           # Vitest (엔진, 최적화, 작업 화면 UI 테스트)
 node e2e/verify.mjs  # 브라우저 E2E 검증 (dev 서버 실행 중, Chrome 필요: CHROME=경로, BASE=URL)
+node e2e/node-editor.mjs  # 노드 편집기 조작 검증 (같은 조건)
 npm run typecheck  # 엔진(DOM 없음), 앱, 테스트를 각각 타입 검사
 npm run bench      # P0 요약 모드 성능 측정 (순수 Node)
 npm run bench:opt  # P1 무작위 탐색 vs 유전 알고리즘 비교 (시드 20개)
@@ -52,6 +53,7 @@ src/workspace/        P2 작업 화면 (src/main.tsx가 렌더링)
   i18n.ts            한국어/영어 문구
 src/App.tsx, src/ui/ P1 검증 화면 (더 이상 제공하지 않으며 기존 테스트용으로 유지)
 e2e/verify.mjs       Playwright 브라우저 검증과 3개 해상도 스크린샷 (e2e/shots/, 커밋 제외)
+e2e/node-editor.mjs  노드 편집기 선택·삭제·연결 해제 검증
 tests/               Vitest
 bench/benchmark.ts   P0 성능 측정
 bench/optimizer-compare.ts  P1 알고리즘 비교

@@ -1,9 +1,9 @@
 /** Economy design: node editor + table editor (one model), detail panel, base settings, live preview. */
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
-import { useMemo, useState } from 'react';
-import { useProject, useStore, useT } from '../../context.tsx';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useProject, useStore, useT, useToast } from '../../context.tsx';
 import type { DictKey } from '../../i18n.ts';
-import { addFacility, newFacility, relayout, setBase, setRebirth } from '../../model/edit.ts';
+import { addFacility, duplicateFacility, newFacility, parseLinkId, relayout, removeElements, setBase, setRebirth, type BulkRemovalReport, type Link } from '../../model/edit.ts';
 import { canonical, type ProjectDoc } from '../../model/project.ts';
 import { playerSimInput } from '../../model/problem.ts';
 import { modelIssues, fieldError, issueText } from '../../issues.ts';
@@ -14,7 +14,7 @@ import { Btn, Heading, NumberField, PanelHead, Seg } from '../../ui/controls.tsx
 import { BASE_FIELDS } from './fields.ts';
 import { FacilityPanel, unitText } from './FacilityPanel.tsx';
 import { FacilityTable } from './FacilityTable.tsx';
-import { FlowEditor } from './FlowEditor.tsx';
+import { EMPTY_SELECTION, FlowEditor, type Selection } from './FlowEditor.tsx';
 
 export function EconomyPage() {
   return (
@@ -34,8 +34,85 @@ function Economy() {
   const p = useProject();
   const { t, lang } = useT();
   const rf = useReactFlow();
-  const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
+  const toast = useToast();
   const model = p.model;
+
+  // Selection (nodes and links). A single selected facility is mirrored to ui.selectedFacilityId, which the
+  // table view and other code set too; ids that no longer exist (after delete / undo) are dropped.
+  const [rawSel, setRawSel] = useState<Selection>(() => ({ nodes: p.ui.selectedFacilityId ? [p.ui.selectedFacilityId] : [], edges: [] }));
+  const selection = useMemo<Selection>(() => {
+    const ids = new Set(model.facilities.map((f) => f.id));
+    return {
+      nodes: rawSel.nodes.filter((id) => ids.has(id)),
+      edges: rawSel.edges.filter((id) => {
+        const l = parseLinkId(id);
+        return !!l && !!model.facilities.find((f) => f.id === l.target)?.prerequisites.some((x) => x.facilityId === l.source);
+      }),
+    };
+  }, [rawSel, model.facilities]);
+  const primary = (s: Selection) => (s.nodes.length === 1 && s.edges.length === 0 ? s.nodes[0]! : null);
+  const select = useCallback(
+    (next: Selection) => {
+      setRawSel(next);
+      const id = primary(next);
+      if (id !== (store.current?.ui.selectedFacilityId ?? null)) store.setUi({ selectedFacilityId: id });
+    },
+    [store],
+  );
+  const uiSelected = p.ui.selectedFacilityId;
+  useEffect(() => {
+    setRawSel((cur) => (primary(cur) === uiSelected ? cur : uiSelected ? { nodes: [uiSelected], edges: [] } : primary(cur) !== null ? EMPTY_SELECTION : cur));
+  }, [uiSelected]);
+
+  // Deletion: one model edit (one undo step) with reference clean-up, then a toast with the impact and Undo.
+  const lastDelete = useRef<unknown>(null);
+  const deleteItems = useCallback(
+    (facilityIds: string[], links: Link[]) => {
+      const before = store.current;
+      if (!before) return;
+      let report: BulkRemovalReport | null = null;
+      store.edit((c) => {
+        const r = removeElements(c, facilityIds, links);
+        report = r.report;
+        return r.report.facilities === 0 && r.report.links === 0 ? c : r.content;
+      });
+      const rep = report as BulkRemovalReport | null;
+      if (!rep || (rep.facilities === 0 && rep.links === 0)) return;
+      lastDelete.current = store.current!.model;
+      select(EMPTY_SELECTION);
+      const nm = (id: string) => before.model.facilities.find((f) => f.id === id)?.name ?? id;
+      const explicit = links.filter((l) => !facilityIds.includes(l.source) && !facilityIds.includes(l.target));
+      const msg =
+        rep.facilities === 0
+          ? rep.links === 1
+            ? t('economy.unlinked', { from: nm(explicit[0]!.source), to: nm(explicit[0]!.target) })
+            : t('economy.unlinkedMany', { n: rep.links })
+          : rep.facilities === 1 && rep.links === 0
+            ? t('economy.removed', { name: rep.names[0]!, pre: rep.prerequisites, plan: rep.planSteps, v: rep.variables, t: rep.targets })
+            : t('economy.deletedMany', { f: rep.facilities, l: rep.links, pre: rep.prerequisites, plan: rep.planSteps, v: rep.variables, t: rep.targets });
+      toast(msg, 'info', {
+        label: t('economy.undoAction'),
+        testId: 'toast-undo',
+        // only undo while this deletion is still the latest change
+        run: () => {
+          if (store.current?.model === lastDelete.current) store.undo();
+        },
+      });
+    },
+    [store, select, t, toast],
+  );
+  const duplicate = useCallback(
+    (id: string) => {
+      let nid: string | null = null;
+      store.edit((c) => {
+        const r = duplicateFacility(c, id, lang);
+        nid = r.newId;
+        return r.content;
+      });
+      if (nid) select({ nodes: [nid], edges: [] });
+    },
+    [store, lang, select],
+  );
   const issues = useMemo(() => modelIssues(model), [model]);
   const player = previewPlayer(p);
 
@@ -109,9 +186,9 @@ function Economy() {
                 </Btn>
               </div>
             ) : mode === 'node' ? (
-              <FlowEditor project={p} issues={issues} facilitySummary={stats} selectedEdge={selectedEdge} onSelectEdge={setSelectedEdge} />
+              <FlowEditor project={p} issues={issues} facilitySummary={stats} selection={selection} onSelect={select} onDelete={deleteItems} onDuplicate={duplicate} />
             ) : (
-              <FacilityTable project={p} issues={issues} />
+              <FacilityTable project={p} issues={issues} onDelete={deleteItems} />
             )}
             {mode === 'node' && model.facilities.length > 0 && <p className="flow-hint">{t('economy.flowHint')}</p>}
             <div className="details" data-testid="preview">
@@ -195,8 +272,9 @@ function Economy() {
           issues={issues}
           stats={stats?.get(p.ui.selectedFacilityId ?? '') ?? null}
           previewReady={fresh}
-          selectedEdge={selectedEdge}
-          onSelectEdge={setSelectedEdge}
+          selection={mode === 'node' ? selection : { nodes: uiSelected ? [uiSelected] : [], edges: [] }}
+          onDelete={deleteItems}
+          onDuplicate={duplicate}
         />
       </div>
     </>

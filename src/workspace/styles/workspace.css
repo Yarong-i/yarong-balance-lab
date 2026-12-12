@@ -206,11 +206,13 @@ dialog.dlg::backdrop { background: #07080ccc; backdrop-filter: blur(5px); }
   box-shadow: 0 8px 18px #0002; width: 220px; display: grid; gap: 4px; color: var(--c-text); text-align: left;
 }
 .fnode:hover { background: #262632; }
-.fnode.selected { background: #2b2740; border-color: var(--c-accent); box-shadow: 0 0 0 3px #aa9bff21; }
+.fnode.selected { background: #312a52; border-color: var(--c-accent); box-shadow: inset 0 0 0 1px var(--c-accent), 0 0 0 4px #aa9bff38, 0 6px 22px #0006; }
+.fnode.selected strong { color: #f1edff; }
 .fnode.locked { opacity: 0.6; }
 .fnode .handle { width: 10px; height: 10px; background: var(--c-accent); border: 2px solid var(--c-panel-strong); }
 .react-flow__edge-path { stroke: #8478bf; stroke-width: 1.6; }
-.react-flow__edge.selected .react-flow__edge-path { stroke: var(--c-accent); stroke-width: 2.4; }
+.react-flow__edge-path.link-active, .react-flow__edge.selected .react-flow__edge-path { stroke: #b4a4ff; stroke-width: 2.8; }
+.react-flow__edge-interaction { cursor: pointer; }
 .react-flow__edge-textbg { fill: #20212b; }
 .react-flow__edge-text { fill: var(--c-accent-text); font-size: 11px; }
 .react-flow__controls { box-shadow: none; }
@@ -370,3 +372,25 @@ ul.diag { margin: 0; padding-left: 18px; color: var(--c-amber); font-size: var(-
 tr.selectable { cursor: pointer; }
 .empty-state { display: grid; justify-items: center; gap: 14px; padding: 48px 24px; text-align: center; color: var(--c-muted); }
 .stack > .summary-cards { margin-bottom: 0; }
+
+/* node editor: links, menu, selection (P2.1) */
+.edge-chip { position: absolute; z-index: 1001; /* above links elevated with a selected node (z 1000) */ display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 7px; min-height: 22px; border-radius: 7px; background: #20212b; border: 1px solid #3b3c4c; color: var(--c-accent-text); font-size: 11px; font-weight: 600; pointer-events: all; cursor: pointer; white-space: nowrap; transform-origin: center; }
+.edge-chip:not(.active) { padding-right: 7px; }
+.edge-chip.active { border-color: #8f80e0; background: #2a2640; box-shadow: 0 2px 10px #0006; }
+.edge-chip.selected { border-color: var(--c-accent); background: #342d55; }
+.edge-x { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; border: 0; background: #47304a; color: #ffc9d4; cursor: pointer; padding: 0; }
+.edge-x:hover, .edge-x:focus-visible { background: #a8435c; color: #fff; outline: none; }
+.ctx-menu { position: absolute; z-index: 20; min-width: 200px; padding: 6px; border-radius: 10px; background: #2b2c38; border: 1px solid #44455a; box-shadow: 0 10px 30px #0008; display: grid; gap: 2px; }
+.ctx-menu .ctx-title { padding: 5px 9px 7px; font-size: var(--fs-sm); color: var(--c-muted); border-bottom: 1px solid #3c3d4e; margin-bottom: 3px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx-menu button { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--c-text); font: inherit; text-align: left; cursor: pointer; }
+.ctx-menu button:hover, .ctx-menu button:focus-visible { background: #3a3b4c; outline: none; }
+.ctx-menu button.danger { color: #ff9eb1; }
+.ctx-menu button.danger:hover { background: #4a2c37; }
+.flow-selection { position: absolute; left: 14px; top: 12px; z-index: 5; padding: 5px 11px; border-radius: 8px; background: #2f2a4a; border: 1px solid #5a4f8c; color: #e0d9ff; font-size: var(--fs-sm); pointer-events: none; }
+.delete-block { display: grid; gap: 7px; }
+.delete-block .btn { justify-content: center; width: 100%; }
+.sel-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; max-height: 220px; overflow: auto; }
+.sel-list li { display: flex; align-items: center; gap: 8px; color: var(--c-text); }
+.toast { display: flex; align-items: center; gap: 16px; }
+.toast-action { border: 1px solid #7a6bc2; background: #4a3f74; color: #fff; border-radius: 7px; padding: 5px 12px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.toast-action:hover { background: #5d4f91; }
