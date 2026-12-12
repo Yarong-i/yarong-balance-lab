@@ -1,0 +1,84 @@
+/* Yarong Balance Lab — design tokens (from the approved workspace design). */
+:root {
+  color-scheme: dark;
+
+  /* colour */
+  --c-bg: #101116;
+  --c-sidebar: #14151b;
+  --c-panel: #191a21;
+  --c-panel-hover: #22232d;
+  --c-panel-strong: #20212b;
+  --c-line: #2b2c36;
+  --c-line-strong: #393a46;
+  --c-input-bg: #111218;
+  --c-input-line: #353642;
+  --c-th-bg: #16171e;
+  --c-text: #f1f1f6;
+  --c-text-soft: #c8cad6;
+  --c-text-label: #babcca;
+  --c-muted: #a0a2b2;
+  --c-muted-2: #85889a;
+  --c-accent: #b4a4ff;
+  --c-accent-hover: #c6baff;
+  --c-accent-ink: #16122a;
+  --c-accent-text: #c4b8ff;
+  --c-accent-soft: #2b273f;
+  --c-accent-softer: #272439;
+  --c-active: #2b2840;
+  --c-highlight: #242134;
+  --c-green: #76d7b9;
+  --c-green-soft: #18322f;
+  --c-amber: #f2c46d;
+  --c-amber-soft: #3a3020;
+  --c-red: #ff8f8f;
+  --c-red-soft: #3a2026;
+  --c-old: #858da6; /* "before" series / original values */
+  --c-new: var(--c-accent); /* "after" series / recommended values */
+  --c-grid-dot: #393946;
+  --c-canvas: #13141b;
+
+  /* type */
+  --font: Inter, Arial, 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-base: 14px;
+  --fs-h3: 14px;
+  --fs-h2: 16px;
+  --fs-h1: 27px;
+  --fs-metric: 32px;
+  --tracking: -0.28px;
+
+  /* space */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 21px;
+  --sp-6: 27px;
+  --sp-7: 38px;
+
+  /* shape */
+  --r-sm: 6px;
+  --r-input: 7px;
+  --r-btn: 8px;
+  --r-icon: 9px;
+  --r-node: 12px;
+  --r-panel: 13px;
+  --r-dialog: 16px;
+  --border: 1px solid var(--c-line);
+
+  /* layout */
+  --sidebar-w: 225px;
+  --bar-h: 61px;
+  --aside-w: 297px;
+  --content-max: 1540px;
+}
+
+@media (max-width: 1300px) {
+  :root {
+    --sidebar-w: 200px;
+    --aside-w: 270px;
+    --sp-5: 17px;
+  }
+}

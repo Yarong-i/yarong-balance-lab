@@ -1,0 +1,323 @@
+/**
+ * Workspace store: projects, the current project, per-project undo history and
+ * auto-save. Framework-free (React subscribes through useSyncExternalStore).
+ *
+ * Each project keeps its own document, history, run result and UI state, so
+ * switching projects never mixes data.
+ */
+import { canRedo, canUndo, commit, createHistory, redo, undo, type History } from '../model/history.ts';
+import {
+  contentOf,
+  createProject,
+  duplicateProject,
+  type Lang,
+  type PageId,
+  type ProjectContent,
+  type ProjectDoc,
+  type StoredRun,
+  type TemplateId,
+  type UiState,
+} from '../model/project.ts';
+import { WORKSPACE_SCHEMA_VERSION, type ProjectStorage } from './storage.ts';
+
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+
+export interface WorkspaceState {
+  ready: boolean;
+  loadError: string | null;
+  lang: Lang;
+  projects: ProjectDoc[];
+  currentId: string | null;
+  page: PageId;
+  save: { status: SaveStatus; lastSavedAt: number | null; error: string | null };
+  storageKind: ProjectStorage['kind'];
+  /** Bumped on every history change so undo/redo buttons re-render. */
+  historyTick: number;
+}
+
+export const SAVE_DEBOUNCE_MS = 300;
+
+export class WorkspaceStore {
+  private state: WorkspaceState;
+  private listeners = new Set<() => void>();
+  private histories = new Map<string, History<ProjectContent>>();
+  private dirty = new Set<string>();
+  private deleted = new Set<string>();
+  private metaDirty = false;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private flushing: Promise<void> | null = null;
+  readonly storage: ProjectStorage;
+  private readonly now: () => number;
+
+  constructor(storage: ProjectStorage, opts: { lang?: Lang; now?: () => number } = {}) {
+    this.storage = storage;
+    this.now = opts.now ?? (() => Date.now());
+    this.state = {
+      ready: false,
+      loadError: null,
+      lang: opts.lang ?? 'ko',
+      projects: [],
+      currentId: null,
+      page: 'economy',
+      save: { status: 'idle', lastSavedAt: null, error: null },
+      storageKind: storage.kind,
+      historyTick: 0,
+    };
+  }
+
+  // --- subscription --------------------------------------------------------
+  subscribe = (fn: () => void): (() => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+  getState = (): WorkspaceState => this.state;
+  private set(patch: Partial<WorkspaceState>): void {
+    this.state = { ...this.state, ...patch };
+    for (const l of this.listeners) l();
+  }
+
+  get current(): ProjectDoc | null {
+    return this.state.projects.find((p) => p.id === this.state.currentId) ?? null;
+  }
+
+  // --- lifecycle -------------------------------------------------------------
+  /** Loads stored projects; on first run creates the scrap-factory sample and selects it. */
+  async init(): Promise<void> {
+    try {
+      const { projects, meta } = await this.storage.loadAll();
+      const lang = meta?.lang ?? this.state.lang;
+      let list = projects.filter((p) => p && typeof p.id === 'string').sort((a, b) => a.createdAt - b.createdAt);
+      let currentId = meta?.currentId && list.some((p) => p.id === meta.currentId) ? meta.currentId : (list[0]?.id ?? null);
+      if (list.length === 0) {
+        const p = createProject('scrap', lang, undefined, this.now());
+        list = [p];
+        currentId = p.id;
+        this.dirty.add(p.id);
+        this.metaDirty = true;
+      }
+      const cur = list.find((p) => p.id === currentId)!;
+      this.set({ ready: true, lang, projects: list, currentId, page: cur.ui.page ?? meta?.page ?? 'economy' });
+      if (this.dirty.size || this.metaDirty) this.schedule();
+    } catch (e) {
+      // Storage unusable: keep working in memory with the sample, and say so.
+      const p = createProject('scrap', this.state.lang, undefined, this.now());
+      this.set({
+        ready: true,
+        loadError: e instanceof Error ? e.message : String(e),
+        projects: [p],
+        currentId: p.id,
+        save: { status: 'error', lastSavedAt: null, error: e instanceof Error ? e.message : String(e) },
+      });
+    }
+  }
+
+  // --- persistence -------------------------------------------------------------
+  private schedule(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.flush();
+    }, SAVE_DEBOUNCE_MS);
+  }
+
+  /** Writes pending changes now. Resolves when done (also on failure: status = error). */
+  async flush(): Promise<void> {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    if (this.flushing) await this.flushing;
+    if (!this.dirty.size && !this.deleted.size && !this.metaDirty) return;
+    const ids = [...this.dirty];
+    const del = [...this.deleted];
+    const meta = this.metaDirty;
+    this.dirty.clear();
+    this.deleted.clear();
+    this.metaDirty = false;
+    this.set({ save: { ...this.state.save, status: 'saving', error: null } });
+    this.flushing = (async () => {
+      try {
+        for (const id of del) await this.storage.deleteProject(id);
+        for (const id of ids) {
+          const p = this.state.projects.find((x) => x.id === id);
+          if (p) await this.storage.putProject(p);
+        }
+        if (meta) await this.storage.putMeta({ schemaVersion: WORKSPACE_SCHEMA_VERSION, currentId: this.state.currentId, lang: this.state.lang, page: this.state.page });
+        this.set({ save: { status: 'saved', lastSavedAt: this.now(), error: null } });
+      } catch (e) {
+        // Keep everything pending so the next change or retry writes it again.
+        ids.forEach((id) => this.dirty.add(id));
+        del.forEach((id) => this.deleted.add(id));
+        if (meta) this.metaDirty = true;
+        this.set({ save: { ...this.state.save, status: 'error', error: e instanceof Error ? e.message : String(e) } });
+      }
+    })();
+    await this.flushing;
+    this.flushing = null;
+  }
+
+  retrySave(): Promise<void> {
+    return this.flush();
+  }
+
+  private touchMeta(): void {
+    this.metaDirty = true;
+    this.schedule();
+  }
+
+  private replaceProject(p: ProjectDoc): void {
+    this.set({ projects: this.state.projects.map((x) => (x.id === p.id ? p : x)) });
+    this.dirty.add(p.id);
+    this.schedule();
+  }
+
+  // --- workspace actions ---------------------------------------------------------
+  setLang(lang: Lang): void {
+    this.set({ lang });
+    this.touchMeta();
+  }
+
+  setPage(page: PageId): void {
+    const cur = this.current;
+    this.set({ page });
+    if (cur) this.replaceProject({ ...cur, ui: { ...cur.ui, page } });
+    this.touchMeta();
+  }
+
+  select(id: string): void {
+    const p = this.state.projects.find((x) => x.id === id);
+    if (!p) return;
+    this.set({ currentId: id, page: p.ui.page === 'projects' ? 'economy' : p.ui.page });
+    this.touchMeta();
+  }
+
+  create(template: TemplateId, name: string): ProjectDoc {
+    const p = createProject(template, this.state.lang, name, this.now());
+    this.set({ projects: [...this.state.projects, p], currentId: p.id, page: 'economy' });
+    this.dirty.add(p.id);
+    this.touchMeta();
+    return p;
+  }
+
+  duplicate(id: string, name: string): ProjectDoc | null {
+    const src = this.state.projects.find((x) => x.id === id);
+    if (!src) return null;
+    const p = duplicateProject(src, name, this.now());
+    this.set({ projects: [...this.state.projects, p], currentId: p.id });
+    this.dirty.add(p.id);
+    this.touchMeta();
+    return p;
+  }
+
+  rename(id: string, name: string): void {
+    const p = this.state.projects.find((x) => x.id === id);
+    const trimmed = name.trim();
+    if (!p || !trimmed) return;
+    this.replaceProject({ ...p, name: trimmed, model: { ...p.model, name: trimmed }, updatedAt: this.now() });
+  }
+
+  /** Deletes a project. If it was the last one, a fresh sample takes its place. */
+  remove(id: string): void {
+    if (!this.state.projects.some((x) => x.id === id)) return;
+    let projects = this.state.projects.filter((x) => x.id !== id);
+    this.histories.delete(id);
+    this.dirty.delete(id);
+    this.deleted.add(id);
+    if (projects.length === 0) {
+      const p = createProject('scrap', this.state.lang, undefined, this.now());
+      projects = [p];
+      this.dirty.add(p.id);
+    }
+    const currentId = this.state.currentId === id ? projects[projects.length - 1]!.id : this.state.currentId;
+    this.set({ projects, currentId });
+    this.touchMeta();
+  }
+
+  /** Adds an imported project. `overwrite` replaces the project with the same id (caller confirmed). */
+  importProject(p: ProjectDoc, mode: 'new' | 'overwrite'): ProjectDoc {
+    let doc = p;
+    if (mode === 'new' && this.state.projects.some((x) => x.id === p.id)) doc = duplicateProject(p, p.name, this.now());
+    const exists = this.state.projects.some((x) => x.id === doc.id);
+    const projects = exists ? this.state.projects.map((x) => (x.id === doc.id ? doc : x)) : [...this.state.projects, doc];
+    this.histories.delete(doc.id);
+    this.set({ projects, currentId: doc.id, page: 'economy' });
+    this.dirty.add(doc.id);
+    this.touchMeta();
+    return doc;
+  }
+
+  hasProject(id: string): boolean {
+    return this.state.projects.some((x) => x.id === id);
+  }
+
+  // --- current project editing ------------------------------------------------------
+  private history(p: ProjectDoc): History<ProjectContent> {
+    let h = this.histories.get(p.id);
+    if (!h) {
+      h = createHistory(contentOf(p));
+      this.histories.set(p.id, h);
+    }
+    return h;
+  }
+
+  /** Applies an undoable edit to the current project. Same `mergeKey` in a row = one undo step. */
+  edit(fn: (c: ProjectContent) => ProjectContent, mergeKey: string | null = null): void {
+    const p = this.current;
+    if (!p) return;
+    const h = this.history(p);
+    const next = fn(h.present);
+    if (next === h.present) return;
+    const nh = commit(h, next, mergeKey);
+    this.histories.set(p.id, nh);
+    this.replaceProject({ ...p, ...nh.present, updatedAt: this.now() });
+    this.set({ historyTick: this.state.historyTick + 1 });
+  }
+
+  /** Ends merging so the next edit starts a new undo step (e.g. input blur). */
+  sealHistory(): void {
+    const p = this.current;
+    if (!p) return;
+    const h = this.histories.get(p.id);
+    if (h && h.mergeKey !== null) this.histories.set(p.id, { ...h, mergeKey: null });
+  }
+
+  undo(): boolean {
+    return this.step(undo);
+  }
+  redo(): boolean {
+    return this.step(redo);
+  }
+  private step(f: (h: History<ProjectContent>) => History<ProjectContent>): boolean {
+    const p = this.current;
+    if (!p) return false;
+    const h = this.history(p);
+    const nh = f(h);
+    if (nh === h) return false;
+    this.histories.set(p.id, nh);
+    this.replaceProject({ ...p, ...nh.present, updatedAt: this.now() });
+    this.set({ historyTick: this.state.historyTick + 1 });
+    return true;
+  }
+  canUndo(): boolean {
+    const p = this.current;
+    return p ? canUndo(this.history(p)) : false;
+  }
+  canRedo(): boolean {
+    const p = this.current;
+    return p ? canRedo(this.history(p)) : false;
+  }
+
+  /** UI state of the current project (persisted, not undoable, does not change "last modified"). */
+  setUi(patch: Partial<UiState>): void {
+    const p = this.current;
+    if (!p) return;
+    this.replaceProject({ ...p, ui: { ...p.ui, ...patch } });
+  }
+
+  /** Stores a finished optimization run on a project (by id: the user may have switched projects). */
+  setRun(projectId: string, run: StoredRun | null): void {
+    const p = this.state.projects.find((x) => x.id === projectId);
+    if (!p) return;
+    this.replaceProject({ ...p, run, ui: { ...p.ui, compareKey: null } });
+  }
+}
