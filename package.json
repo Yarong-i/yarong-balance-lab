@@ -14,7 +14,8 @@
     "typecheck": "tsc -p tsconfig.engine.json && tsc -p tsconfig.app.json && tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "bench": "node --experimental-strip-types --no-warnings bench/benchmark.ts"
+    "bench": "node --experimental-strip-types --no-warnings bench/benchmark.ts",
+    "bench:opt": "node --experimental-strip-types --no-warnings bench/optimizer-compare.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

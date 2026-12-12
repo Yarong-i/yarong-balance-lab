@@ -2,7 +2,7 @@ export type Lang = 'ko' | 'en';
 
 const ko = {
   appTitle: 'Yarong Balance Lab',
-  subtitle: 'P0 경제 시뮬레이션 엔진 · 검증 화면',
+  subtitle: 'P0 경제 시뮬레이션 · P1 자동 밸런싱 · 검증 화면',
   example: '예제',
   strategy: '구매 전략',
   recordMode: '기록 모드',
@@ -84,7 +84,7 @@ type Dict = typeof ko;
 
 const en: Dict = {
   appTitle: 'Yarong Balance Lab',
-  subtitle: 'P0 economy simulation engine · verification screen',
+  subtitle: 'P0 economy simulation · P1 auto-balancing · verification screen',
   example: 'Example',
   strategy: 'Purchase strategy',
   recordMode: 'Record mode',

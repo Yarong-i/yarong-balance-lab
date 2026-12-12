@@ -2,7 +2,7 @@
 
 Yarong Balance Lab은 타이쿤·방치형 게임의 밸런스 설정값을 찾는 웹 도구입니다. 개발자가 성장 시간, 재화 수급, 환생 시간, 업그레이드 간격 같은 목표를 입력하면, 경제 시뮬레이션과 자동 최적화로 그 목표에 맞는 설정값을 탐색합니다. 설치나 회원가입 없이 쓸 수 있고, 한국어와 영어를 지원하는 오픈소스 프로그램을 목표로 합니다.
 
-> **현재 단계: P0.** 경제 시뮬레이션 엔진과 최소 검증 화면까지 구현했습니다. 자동 최적화, 로그인, 클라우드 저장, 원격 배포는 아직 없습니다.
+> **현재 단계: P1.** P0 경제 시뮬레이션 엔진 위에 자동 밸런싱 엔진(완전 탐색, 무작위 탐색, 유전 알고리즘)과 Web Worker 기반 검증 화면을 구현했습니다. 로그인, 클라우드 저장, 원격 배포는 아직 없습니다.
 
 ## 실행
 
@@ -13,7 +13,8 @@ npm install
 npm run dev        # http://localhost:5173/
 npm test           # Vitest
 npm run typecheck  # 엔진(DOM 없음), 앱, 테스트를 각각 타입 검사
-npm run bench      # 요약 모드 성능 측정 (순수 Node)
+npm run bench      # P0 요약 모드 성능 측정 (순수 Node)
+npm run bench:opt  # P1 무작위 탐색 vs 유전 알고리즘 비교 (시드 20개)
 npm run build      # dist/ 생성 (상대 경로 기반이라 GitHub Pages 하위 경로에서도 동작)
 ```
 
@@ -30,14 +31,25 @@ src/engine/          순수 TypeScript 엔진. React·DOM·Node API에 의존하
   simulator.ts       이벤트 기반 시뮬레이터
   rng.ts             시드 기반 PRNG (Mulberry32)
   examples.ts        가상 예제 모델 2종
-src/App.tsx, src/ui/ 최소 검증 화면 (한국어/영어)
+src/optimizer/       P1 자동 밸런싱. 순수 TypeScript이며 P0 엔진의 simulate()만 사용
+  types.ts           변수, 목표, 시나리오, 결과 타입
+  variables.ts       변경 단위 격자(도메인), 원본을 보존하는 값 적용
+  problem.ts         문제 검증, 사전 목표 충돌 검출
+  evaluate.ts        정규화 오차, 가중 손실, 벌점, 후보 우선순위
+  optimizer.ts       완전 탐색, 무작위 탐색, 유전 알고리즘, 캐시, 진행률·취소
+  presets.ts         독립 검산용 검증 문제 1~4
+src/workers/         Web Worker와 클라이언트 (runId로 이전 실행 격리, terminate로 취소)
+src/App.tsx, src/ui/ 검증 화면: 시뮬레이션 탭과 자동 밸런싱 탭 (한국어/영어)
 tests/               Vitest
-bench/benchmark.ts   성능 측정
+bench/benchmark.ts   P0 성능 측정
+bench/optimizer-compare.ts  P1 알고리즘 비교
 docs/ENGINE_SPEC.md  계산 규칙, 단위, 전략 규칙, 동률 처리
-docs/BENCHMARK.md    성능 측정 기록
+docs/BENCHMARK.md    P0 성능 측정 기록
+docs/OPTIMIZER_SPEC.md   P1 평가 함수, 알고리즘, 판정 규칙
+docs/OPTIMIZER_REPORT.md P1 독립 검산 결과, 알고리즘 비교, 브라우저 검증
 ```
 
-`tsconfig.engine.json`은 `lib: ["ES2022"]`만 사용합니다. 따라서 엔진 코드에서 DOM API를 쓰면 타입 검사가 실패합니다.
+`tsconfig.engine.json`(엔진과 최적화 모듈)은 `lib: ["ES2022"]`만 사용합니다. 따라서 엔진 코드에서 DOM API를 쓰면 타입 검사가 실패합니다.
 
 ## 엔진 사용 예
 
@@ -54,11 +66,23 @@ console.log(result.summary.endReason, result.summary.totalSeconds);
 
 계산 규칙은 [docs/ENGINE_SPEC.md](docs/ENGINE_SPEC.md)를 참고하세요.
 
+## 자동 밸런싱 사용 예
+
+```ts
+import { runOptimization, OPTIMIZATION_PRESETS } from './src/optimizer/index.ts';
+
+const problem = OPTIMIZATION_PRESETS[0].problem;                  // 검증 1: 분류기 가격 하나만 변경
+const r = runOptimization(problem, { algorithm: 'exhaustive' });  // 'random' | 'genetic', seed, maxEvaluations …
+console.log(r.outcome, r.changes);                                // optimal-in-space, sorter.baseCost 480 → 720
+```
+
+규칙은 [docs/OPTIMIZER_SPEC.md](docs/OPTIMIZER_SPEC.md), 검증 결과는 [docs/OPTIMIZER_REPORT.md](docs/OPTIMIZER_REPORT.md)를 참고하세요.
+
 ## 예제 모델
 
 두 예제 모두 가상 모델이며, 실제 게임의 규칙이나 수치를 재현하지 않습니다.
 
-- **폐품 공장 구조 참고 가상 예제** (`scrap-inspired`): 순차 해금되는 1회성 설비와 고정 환생 비용 구조만 참고했습니다. 설비 생산량은 임의로 정한 값입니다.
+- **폐품 공장 구조 참고 가상 예제** (`scrap-inspired`): 순차 해금되는 1회성 설비와 고정 환생 비용 구조만 참고했습니다. 설비 고정 생산량은 임의로 정한 값이고, 수익 배율은 ×1.6/×1.6/×1.6/×1.5입니다.
 - **분기형 가상 타이쿤** (`branching-tycoon`): 구매 전략에 따라 결과가 달라지도록 설계한 모델입니다.
 
 ## 라이선스

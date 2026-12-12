@@ -14,6 +14,8 @@ import {
 } from './engine/index.ts';
 import { fmtNum, fmtTime } from './ui/format.ts';
 import { DICTS, type Dict, type Lang } from './ui/i18n.ts';
+import { OptimizerTab } from './ui/OptimizerTab.tsx';
+import { OPT_DICTS } from './ui/optI18n.ts';
 
 const STRATEGIES: StrategyType[] = ['cheapest', 'efficiency', 'ordered', 'random'];
 const TIMELINE_LIMIT = 400;
@@ -30,6 +32,33 @@ interface RunOutput {
 
 export function App() {
   const [lang, setLang] = useState<Lang>('ko');
+  const [tab, setTab] = useState<'sim' | 'opt'>('sim');
+  const t = DICTS[lang];
+  const o = OPT_DICTS[lang];
+  return (
+    <div className="app">
+      <header>
+        <div>
+          <h1>{t.appTitle}</h1>
+          <p className="muted">{t.subtitle}</p>
+        </div>
+        <div className="lang">
+          <button className={lang === 'ko' ? 'on' : ''} onClick={() => setLang('ko')}>한국어</button>
+          <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>English</button>
+        </div>
+      </header>
+      <nav className="tabs">
+        <button className={tab === 'sim' ? 'on' : ''} onClick={() => setTab('sim')}>{o.tabSim}</button>
+        <button className={tab === 'opt' ? 'on' : ''} onClick={() => setTab('opt')}>{o.tabOpt}</button>
+      </nav>
+      {/* Both tabs stay mounted so a running optimisation survives tab switches. */}
+      <div hidden={tab !== 'sim'}><SimulationTab lang={lang} /></div>
+      <div hidden={tab !== 'opt'}><OptimizerTab lang={lang} /></div>
+    </div>
+  );
+}
+
+function SimulationTab({ lang }: { lang: Lang }) {
   const t = DICTS[lang];
   const [exampleId, setExampleId] = useState(EXAMPLES[0]!.id);
   const example = EXAMPLES.find((e) => e.id === exampleId)!;
@@ -82,18 +111,7 @@ export function App() {
   };
 
   return (
-    <div className="app">
-      <header>
-        <div>
-          <h1>{t.appTitle}</h1>
-          <p className="muted">{t.subtitle}</p>
-        </div>
-        <div className="lang">
-          <button className={lang === 'ko' ? 'on' : ''} onClick={() => setLang('ko')}>한국어</button>
-          <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>English</button>
-        </div>
-      </header>
-
+    <div>
       <section className="controls">
         <label>
           {t.example}
