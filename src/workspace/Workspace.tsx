@@ -8,6 +8,7 @@ import { clock } from './format.ts';
 import { Icon, type IconName } from './ui/Icon.tsx';
 import { Seg } from './ui/controls.tsx';
 import { ProjectsPage } from './pages/ProjectsPage.tsx';
+import { EconomyPage } from './pages/economy/EconomyPage.tsx';
 
 export interface PageDef {
   id: PageId;
@@ -17,7 +18,10 @@ export interface PageDef {
 }
 
 /** Pages available in this build (filled in phase by phase). */
-export const PAGE_DEFS: PageDef[] = [{ id: 'projects', icon: 'folder', group: 'workspace', render: () => <ProjectsPage /> }];
+export const PAGE_DEFS: PageDef[] = [
+  { id: 'projects', icon: 'folder', group: 'workspace', render: () => <ProjectsPage /> },
+  { id: 'economy', icon: 'network', group: 'workspace', render: () => <EconomyPage /> },
+];
 
 export function Workspace({ store }: { store: WorkspaceStore }) {
   const [ready, setReady] = useState(store.getState().ready);

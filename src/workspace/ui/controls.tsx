@@ -53,6 +53,14 @@ export function NumberField(props: {
   useEffect(() => {
     if (!focused) setText(value === null ? '' : String(value));
   }, [value, focused]);
+  // Undo/redo while focused elsewhere is covered above; an external change while focused (e.g. undo button)
+  // only replaces the text when the field no longer represents the model value.
+  const lastValue = useRef(value);
+  useEffect(() => {
+    if (focused && lastValue.current !== value && Number(text.trim()) !== value) setText(value === null ? '' : String(value));
+    lastValue.current = value;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
 
   const trimmed = text.trim();
   const parsed = trimmed === '' ? null : Number(trimmed);
@@ -97,7 +105,8 @@ export function NumberField(props: {
           return;
         }
         const v = Number(tr);
-        if (Number.isFinite(v)) props.onCommit(v, session.current);
+        // Only values that pass the field rule reach the model; the field keeps showing what was typed.
+        if (Number.isFinite(v) && ruleError(v, rule, t) === null) props.onCommit(v, session.current);
       }}
     />
   );

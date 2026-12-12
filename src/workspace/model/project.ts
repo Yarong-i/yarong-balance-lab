@@ -168,7 +168,7 @@ function localiseModel(model: EconomyModel, lang: Lang, name: string): EconomyMo
   return m;
 }
 
-/** Layered layout: column = prerequisite depth; tall columns wrap. Deterministic. */
+/** Layered layout: column = prerequisite depth; tall columns wrap; columns snake across bands. Deterministic. */
 export function autoLayout(model: EconomyModel): ProjectDoc['layout'] {
   const byId = new Map(model.facilities.map((f) => [f.id, f]));
   const depth = new Map<string, number>();
@@ -194,15 +194,24 @@ export function autoLayout(model: EconomyModel): ProjectDoc['layout'] {
     if (!columns.has(k)) columns.set(k, []);
     columns.get(k)!.push(f.id);
   }
-  const layout: ProjectDoc['layout'] = {};
-  let col = 0;
+  // Each depth layer becomes one or more columns; columns then snake across bands
+  // (left→right, then right→left) so long chains stay compact, like the approved design.
+  const cols: string[][] = [];
   for (const k of [...columns.keys()].sort((a, b) => a - b)) {
     const ids = columns.get(k)!;
-    for (let i = 0; i < ids.length; i++) {
-      const sub = Math.floor(i / maxRows);
-      layout[ids[i]!] = { x: (col + sub) * 280, y: (i % maxRows) * 150 };
-    }
-    col += Math.ceil(ids.length / maxRows);
+    for (let i = 0; i < ids.length; i += maxRows) cols.push(ids.slice(i, i + maxRows));
+  }
+  const perBand = Math.max(2, Math.ceil(Math.sqrt(cols.length)));
+  const layout: ProjectDoc['layout'] = {};
+  let bandY = 0;
+  for (let start = 0, band = 0; start < cols.length; start += perBand, band++) {
+    const slice = cols.slice(start, start + perBand);
+    const rows = Math.max(...slice.map((c) => c.length));
+    slice.forEach((c, j) => {
+      const x = (band % 2 === 0 ? j : perBand - 1 - j) * 360;
+      c.forEach((id, i) => (layout[id] = { x, y: bandY + i * 150 }));
+    });
+    bandY += rows * 150 + 40;
   }
   return layout;
 }

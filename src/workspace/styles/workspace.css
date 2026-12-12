@@ -276,3 +276,26 @@ dialog.dlg::backdrop { background: #07080ccc; backdrop-filter: blur(5px); }
 @media (max-width: 1300px) {
   .brand { font-size: 15px; gap: 7px; }
 }
+
+/* economy editor */
+.fnode .row { gap: 8px; }
+.fnode strong { font-size: var(--fs-base); }
+.fnode small { color: var(--c-muted); }
+.fnode-time { color: var(--c-accent-text); font-weight: 700; font-size: var(--fs-md); }
+.fnode-time.na { color: var(--c-muted-2); font-weight: 400; }
+.fnode.invalid { border-color: var(--c-red); }
+.flow-hint { padding: 10px var(--sp-5) 0; font-size: var(--fs-sm); color: var(--c-muted-2); border-top: var(--border); }
+.prereq-row { display: flex; align-items: center; gap: 8px; }
+.prereq-row input { width: 70px; flex: none; padding: 7px 8px; text-align: right; }
+.inline-select { width: auto; padding: 4px 8px; background: transparent; border-color: var(--c-line); }
+.neg-err { color: var(--c-red); }
+.wrap-row { flex-wrap: wrap; gap: 20px; }
+.label-line.end { justify-content: flex-end; }
+.row.end { justify-content: flex-end; }
+.empty-state.small-pad { padding: 30px 10px; }
+.prereq-cell { max-width: 260px; overflow: hidden; text-overflow: ellipsis; color: var(--c-text-soft); }
+table.edit th .help .tip { bottom: auto; top: calc(100% + 8px); }
+.fnode .handle.ghost { opacity: 0; pointer-events: none; width: 1px; height: 1px; min-width: 0; min-height: 0; border: 0; }
+table.edit input, table.edit select { min-width: 58px; }
+table.edit input.text { min-width: 96px; }
+table.edit td, table.edit th { padding: 8px 7px; }

@@ -132,6 +132,9 @@ export function ProjectsPage() {
           <Btn icon="trash" kind="danger" onClick={() => setDlg({ kind: 'delete', id: cur.id })} testId="delete">
             {t('delete')}
           </Btn>
+          <Btn icon="arrow" kind="primary" onClick={() => store.setPage('economy')} testId="open-economy">
+            {t('projects.open')}
+          </Btn>
         </div>
       </PanelHead>
       <div className="panel pad" data-testid="project-detail">
