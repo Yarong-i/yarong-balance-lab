@@ -1,6 +1,8 @@
 /** Play results: engine results per player — whole run, per cycle, facilities, timeline, comparison. */
-import { useMemo, useState } from 'react';
-import { validateOptions, type EconomyModel, type PurchaseEvent, type RebirthEvent, type SimulationResult } from '../../engine/index.ts';
+import { useEffect, useMemo, useState } from 'react';
+import { validateOptions, type EconomyModel, type SimulationResult } from '../../engine/index.ts';
+import { cycleOf, cyclesOf, type CycleEvent } from '../analysis.ts';
+import { SimulationInsight } from './SimulationInsight.tsx';
 import { useProject, useStore, useT, type T } from '../context.tsx';
 import type { DictKey } from '../i18n.ts';
 import { canonical, type PlayerType, type ProjectDoc } from '../model/project.ts';
@@ -123,7 +125,7 @@ export function SimulationPage() {
         onEconomy={() => store.setPage('economy')}
       />
 
-      {r && <PlayerResult project={p} result={r} prec={prec} stale={outdated} />}
+      {r && <PlayerResult project={p} player={player} result={r} prec={prec} stale={outdated} />}
       {results && p.players.length > 1 && <Comparison project={p} results={results} prec={prec} />}
     </>
   );
@@ -173,21 +175,7 @@ function StatusLine(props: { t: T; lang: 'ko' | 'en'; invalidModel: string[] | n
   );
 }
 
-type CycleEvent = PurchaseEvent | RebirthEvent;
-
-function cyclesOf(r: SimulationResult) {
-  const events = (r.timeline ?? []).filter((e): e is CycleEvent => e.type !== 'end');
-  const byCycle = new Map<number, CycleEvent[]>();
-  for (const e of events) {
-    const c = e.type === 'purchase' ? e.rebirthCount + 1 : e.rebirthIndex;
-    byCycle.set(c, [...(byCycle.get(c) ?? []), e]);
-  }
-  const starts = new Map<number, number>([[1, 0]]);
-  for (const c of r.summary.rebirths) starts.set(c.index + 1, c.endTime);
-  return { events, byCycle, starts };
-}
-
-function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc; result: SimulationResult; prec: Precision; stale: boolean }) {
+function PlayerResult({ project, player, result: r, prec, stale }: { project: ProjectDoc; player: PlayerType; result: SimulationResult; prec: Precision; stale: boolean }) {
   const store = useStore();
   const { t, lang } = useT();
   const s = r.summary;
@@ -205,6 +193,21 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
   const label = (e: CycleEvent) => (e.type === 'purchase' ? `${names.get(e.facilityId) ?? e.facilityId}${e.level > 1 ? ` Lv${e.level}` : ''}` : t('sim.rebirthEvent', { n: e.rebirthIndex }));
   const steps = cycle === 0 ? [] : [{ label: t('sim.start'), t: 0 }, ...rows.map((e) => ({ label: e.type === 'rebirth' ? t('sim.rebirthShort') : label(e), t: e.time - cycleStart }))];
   const incomplete = (c: number) => c > s.rebirthCount;
+  // "Show in event log": the row of the event is scrolled into view, focused and briefly highlighted.
+  const [flash, setFlash] = useState<number | null>(null);
+  useEffect(() => {
+    if (flash === null) return;
+    const row = document.getElementById(`ev-${flash}`);
+    row?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    row?.focus({ preventScroll: true });
+    const timer = setTimeout(() => setFlash(null), 2400);
+    return () => clearTimeout(timer);
+  }, [flash]);
+  const jump = (e: CycleEvent) => {
+    // The whole-run log shows only the first MAX_ROWS events: open the event's own cycle when it is further down.
+    if (cycle === 0 && rows.findIndex((x) => x.seq === e.seq) >= MAX_ROWS) store.setUi({ simCycle: cycleOf(e) });
+    setFlash(e.seq);
+  };
 
   return (
     <div className={`stack ${stale ? 'is-stale' : ''}`} data-testid="sim-result">
@@ -241,6 +244,18 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
         <Metric compact icon="coin" label={t('money.final')} value={num(s.totals.finalCurrency)} unit={t('unitC')} />
         <Metric compact icon="box" label={t('sim.purchases')} value={num(s.purchaseCount, 0)} unit={t('unitCount')} />
       </div>
+
+      <SimulationInsight
+        project={project}
+        player={player}
+        result={r}
+        cycle={cycle}
+        cycleIds={cycleIds}
+        stale={stale}
+        prec={prec}
+        onCycle={(v) => store.setUi({ simCycle: v })}
+        onJump={jump}
+      />
 
       <PanelHead title={t('sim.cycles')}>
         {cycleIds.length > 0 && (
@@ -285,7 +300,7 @@ function PlayerResult({ project, result: r, prec, stale }: { project: ProjectDoc
               </thead>
               <tbody>
                 {rows.slice(0, MAX_ROWS).map((e) => (
-                  <tr key={e.seq} className={e.waitSeconds === maxWait && maxWait > 0 ? 'highlight' : ''}>
+                  <tr key={e.seq} id={`ev-${e.seq}`} tabIndex={-1} data-testid={`ev-${e.seq}`} className={`${e.waitSeconds === maxWait && maxWait > 0 ? 'highlight' : ''} ${flash === e.seq ? 'flash' : ''}`}>
                     <td>
                       <span className="row">
                         {e.type === 'purchase' ? (

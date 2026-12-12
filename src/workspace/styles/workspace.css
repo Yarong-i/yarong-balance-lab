@@ -425,3 +425,28 @@ tr.selectable { cursor: pointer; }
 @media (max-width: 1599px) {
   .two.result-tables { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* P3: "Where was the longest wait?" — one sentence first, calculation on demand, price what-if */
+.insight .panel-head { flex-wrap: wrap; gap: 10px; }
+.insight-body { padding: 0 var(--sp-5) var(--sp-5); display: grid; gap: 12px; min-width: 0; }
+.insight-lead { margin: 0; font-size: 15px; line-height: 1.6; color: var(--c-text); overflow-wrap: anywhere; }
+.insight-goal { margin: 0; color: var(--c-text-soft); font-size: var(--fs-md); line-height: 1.6; }
+.insight-goal.over { color: var(--c-amber); }
+.link-btn { background: none; border: 0; padding: 0; color: var(--c-accent); font: inherit; font-size: var(--fs-md); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.link-btn:hover { color: var(--c-text); }
+.insight-chips { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.insight-chips .chip-title { color: var(--c-text-soft); font-size: var(--fs-md); margin-right: 4px; }
+.insight-details { border-top: var(--border); padding-top: 12px; display: grid; gap: 8px; }
+.insight-details > summary { cursor: pointer; width: fit-content; color: var(--c-accent); font-size: var(--fs-md); }
+.insight-details h3, .whatif h3 { margin: 6px 0 0; font-size: var(--fs-md); }
+.insight-details p { margin: 0; line-height: 1.6; }
+.insight-calc { display: grid; gap: 4px; color: var(--c-text-soft); }
+.insight-details td .tag { white-space: normal; }
+.whatif { border-top: var(--border); padding-top: 12px; display: grid; gap: 8px; min-width: 0; }
+.whatif p { margin: 0; }
+.whatif-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.whatif-form > .label { width: 220px; max-width: 100%; }
+.whatif-result { display: grid; gap: 8px; }
+.whatif-order { display: grid; gap: 2px; line-height: 1.6; overflow-wrap: anywhere; }
+tr.flash td { background: var(--c-accent-softer); box-shadow: inset 0 1px 0 var(--c-accent), inset 0 -1px 0 var(--c-accent); transition: background 0.3s; }
+tr:focus { outline: none; }
