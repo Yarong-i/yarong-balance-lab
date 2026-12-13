@@ -32,6 +32,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Third-party notices shipped unchanged
+        run: cmp THIRD_PARTY_NOTICES.md dist/THIRD_PARTY_NOTICES.md
       - uses: actions/upload-artifact@v4
         with:
           name: dist
@@ -71,6 +73,7 @@ jobs:
       - run: node e2e/i18n.mjs
       - run: node e2e/player-compare.mjs
       - run: RUNS=3 node e2e/optimizer-cancel.mjs
+      - run: RUNS=5 node e2e/save.mjs
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

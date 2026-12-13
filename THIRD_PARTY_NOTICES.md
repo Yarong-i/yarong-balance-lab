@@ -1,13 +1,13 @@
 # Third-party notices
 
-Yarong Balance Lab's own license has not been chosen yet. This file lists the third-party software that is **bundled into the web app** (`npm run build` output) and reproduces each license and copyright notice as shipped in the package.
+Yarong Balance Lab's own license has not been chosen yet. This file lists the third-party software that is **bundled into the web app** (`npm run build` output) and reproduces each license and copyright notice as shipped in the package. The build copies this file unchanged into the published site (`dist/THIRD_PARTY_NOTICES.md`) and stops with an error if a package that contributes code to the bundle is missing from the table below.
 
 How the list was made: a production build with source maps, listing every `node_modules` package that contributes code to the bundle. Versions are the ones in `package-lock.json` at the time of writing. Tools used only for development and testing (Vite, TypeScript, Vitest, jsdom, Testing Library, fake-indexeddb, playwright-core and their dependencies) are not shipped and are not listed here; their licenses are in their packages under `node_modules/`.
 
 ## Not third-party
 
-- **Icons** (`src/workspace/ui/Icon.tsx`): line icons drawn for this project on a 24 × 24 grid. They were redrawn from scratch in P5.3 so that every icon has a known origin. Earlier versions copied icon paths from a design mockup whose source could not be confirmed, and some of them matched the geometry of a public icon set; none of those paths remain.
-- **Logo, brand mark and start-screen illustration**: from the author's own designs.
+- **Icons** (`src/workspace/ui/Icon.tsx`): line icons drawn for this project on a 24 × 24 grid. They were redrawn from scratch in P5.3, with Claude Code (an AI tool) writing the SVG paths under the author's review, so that every icon has a known origin. Earlier versions copied icon paths from a design mockup whose source could not be confirmed, and some of them matched the geometry of a public icon set; none of those paths remain.
+- **Logo, brand cube and start-screen illustration**: designed for this project by the author with the help of AI tools. They are not taken from a third-party source.
 - **Fonts**: none are bundled or downloaded. The style sheet names Inter, Arial, Malgun Gothic and Noto Sans CJK KR, and the browser uses whichever of them is already installed on the device.
 - **Sample economies**: made up for this project; they do not reproduce any real game's rules or numbers.
 
@@ -54,7 +54,7 @@ How the list was made: a production build with source maps, listing every `node_
 | victory-vendor | 38.2.0 | MIT AND ISC AND BSD-3-Clause | https://github.com/FormidableLabs/victory |
 | zustand | 5.1.0 | MIT | https://github.com/pmndrs/zustand |
 
-`react-compiler-runtime` (used by `@xyflow/react`) declares `"license": "MIT"` in its `package.json` but ships no license file. It is published from the React repository, so the React MIT license and copyright notice below apply to it.
+`react-compiler-runtime` 1.0.0 (a dependency of `@xyflow/react`) declares `"license": "MIT"` in its `package.json` but ships no license file. Its official npm release (published by `react-bot`; integrity identical to our `package-lock.json`) was built from the `facebook/react` repository, directory `compiler/packages/react-compiler-runtime`, commit `5c15c1cd3442f28044217703b5625f98c40042ee`. Its source files carry the header "Copyright (c) Meta Platforms, Inc. and affiliates. This source code is licensed under the MIT license found in the LICENSE file in the root directory of this source tree." The repository's `LICENSE` at that commit is identical, word for word, to the React license reproduced below, which therefore applies to it.
 
 ## License texts
 

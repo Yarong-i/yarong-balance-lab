@@ -1,6 +1,6 @@
 /**
  * Line icons drawn for this project (24 × 24 grid, one stroked path each). Redrawn from scratch in P5.3 so every
- * icon has a known origin; `logo` is the brand mark from the author's own design. See THIRD_PARTY_NOTICES.md.
+ * icon has a known origin; `logo` is the project's brand mark (designed for this project by the author with AI help). See THIRD_PARTY_NOTICES.md.
  */
 const P = {
   logo: 'M2 18L8 5h5L7 18z M11 18l6-13h5l-6 13z',

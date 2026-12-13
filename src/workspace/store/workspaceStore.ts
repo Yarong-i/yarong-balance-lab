@@ -56,7 +56,6 @@ export class WorkspaceStore {
   private deleted = new Set<string>();
   private metaDirty = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private flushing: Promise<void> | null = null;
   readonly storage: ProjectStorage;
   private readonly now: () => number;
 
@@ -86,6 +85,12 @@ export class WorkspaceStore {
   };
   getState = (): WorkspaceState => this.state;
   private set(patch: Partial<WorkspaceState>): void {
+    // A change to anything that is stored shows "saving" in the same update, so no reader ever sees new
+    // data next to a "saved" that belongs to older data (every such change also schedules a write).
+    const stored = 'projects' in patch || 'currentId' in patch || 'lang' in patch || 'langSource' in patch || 'page' in patch;
+    if (stored && this.state.ready && !patch.save && this.state.save.status !== 'saving') {
+      patch = { ...patch, save: { ...this.state.save, status: 'saving', error: null } };
+    }
     this.state = { ...this.state, ...patch };
     for (const l of this.listeners) l();
   }
@@ -139,48 +144,89 @@ export class WorkspaceStore {
   }
 
   // --- persistence -------------------------------------------------------------
+  //
+  // Save pipeline (P5.3.1). A change marks what it touched (`dirty`, `deleted`, `metaDirty`), shows
+  // "Saving…" at once and starts a short debounce. `flush` takes a snapshot of everything marked and hands
+  // it to `storage.write` as one atomic batch in the same task (so a flush from `beforeunload` reaches
+  // IndexedDB before the page can unload). Writes are numbered; storage applies them in that order, so an
+  // older write never lands after a newer one. "Saved" is shown only when the newest write has completed
+  // and nothing changed since — the indicator always speaks for the latest data. A failed write puts its
+  // part back as pending and shows the error until the user retries or changes something (no automatic retry).
+
   private schedule(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = null;
       void this.flush();
     }, SAVE_DEBOUNCE_MS);
+    if (this.state.save.status !== 'saving') this.set({ save: { ...this.state.save, status: 'saving', error: null } });
   }
 
-  /** Writes pending changes now. Resolves when done (also on failure: status = error). */
+  private hasPending(): boolean {
+    return this.dirty.size > 0 || this.deleted.size > 0 || this.metaDirty;
+  }
+
+  /** Number of the last write handed to storage, and writes still in flight. */
+  private writeSeq = 0;
+  private inFlight = new Set<Promise<void>>();
+  /** A write failed and its data has not been written since. */
+  private failed = false;
+
+  /**
+   * Writes everything pending now. Resolves when every write started so far, this one included, has
+   * finished (on failure too: status = error, data kept as pending).
+   */
   async flush(): Promise<void> {
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
     }
-    if (this.flushing) await this.flushing;
-    if (!this.dirty.size && !this.deleted.size && !this.metaDirty) return;
+    if (this.hasPending()) this.startWrite();
+    while (this.inFlight.size) await Promise.allSettled([...this.inFlight]);
+  }
+
+  private startWrite(): void {
     const ids = [...this.dirty];
-    const del = [...this.deleted];
-    const meta = this.metaDirty;
+    const deletes = [...this.deleted];
+    const withMeta = this.metaDirty;
     this.dirty.clear();
     this.deleted.clear();
     this.metaDirty = false;
-    this.set({ save: { ...this.state.save, status: 'saving', error: null } });
-    this.flushing = (async () => {
-      try {
-        for (const id of del) await this.storage.deleteProject(id);
-        for (const id of ids) {
-          const p = this.state.projects.find((x) => x.id === id);
-          if (p) await this.storage.putProject(p);
-        }
-        if (meta) await this.storage.putMeta({ schemaVersion: WORKSPACE_SCHEMA_VERSION, currentId: this.state.currentId, lang: this.state.lang, langSource: this.state.langSource, page: this.state.page });
+    const projects = ids.map((id) => this.state.projects.find((x) => x.id === id)).filter((p): p is ProjectDoc => !!p);
+    const meta = withMeta
+      ? { schemaVersion: WORKSPACE_SCHEMA_VERSION, currentId: this.state.currentId, lang: this.state.lang, langSource: this.state.langSource, page: this.state.page }
+      : null;
+    const seq = ++this.writeSeq;
+    this.failed = false;
+    let written: Promise<void>;
+    try {
+      written = this.storage.write({ deletes, projects, meta }); // storage copies the batch now
+    } catch (e) {
+      written = Promise.reject(e);
+    }
+    const tracked: Promise<void> = written.then(
+      () => {
+        this.inFlight.delete(tracked);
+        // an older write finishing says nothing about newer data; neither does one followed by changes
+        if (seq !== this.writeSeq || this.failed || this.hasPending() || this.timer) return;
         this.set({ save: { status: 'saved', lastSavedAt: this.now(), error: null } });
-      } catch (e) {
-        // Keep everything pending so the next change or retry writes it again.
-        ids.forEach((id) => this.dirty.add(id));
-        del.forEach((id) => this.deleted.add(id));
-        if (meta) this.metaDirty = true;
+      },
+      (e: unknown) => {
+        this.inFlight.delete(tracked);
+        // keep the data pending; the next change or "Retry" writes the current state again
+        ids.forEach((id) => {
+          if (this.hasProject(id)) this.dirty.add(id);
+        });
+        deletes.forEach((id) => {
+          if (!this.hasProject(id)) this.deleted.add(id);
+        });
+        if (withMeta) this.metaDirty = true;
+        this.failed = true;
         this.set({ save: { ...this.state.save, status: 'error', error: e instanceof Error ? e.message : String(e) } });
-      }
-    })();
-    await this.flushing;
-    this.flushing = null;
+      },
+    );
+    this.inFlight.add(tracked);
+    if (this.state.save.status !== 'saving') this.set({ save: { ...this.state.save, status: 'saving', error: null } });
   }
 
   retrySave(): Promise<void> {

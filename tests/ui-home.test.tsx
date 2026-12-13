@@ -83,9 +83,7 @@ describe('start screen: which layout', () => {
         await gate;
         return inner.loadAll();
       },
-      putProject: (p) => inner.putProject(p),
-      deleteProject: (id) => inner.deleteProject(id),
-      putMeta: (m) => inner.putMeta(m),
+      write: (b) => inner.write(b),
     };
     const store = new WorkspaceStore(slow, { lang: 'ko', view: 'home' });
     render(<Workspace store={store} />);

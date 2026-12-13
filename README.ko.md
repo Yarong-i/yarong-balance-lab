@@ -121,7 +121,7 @@
 | 유전 알고리즘 | 조합이 많고 예산이 매우 작을 때. 직접 선택도 가능 |
 | 무작위 탐색 | 직접 선택 가능. 벤치마크의 비교 기준 |
 
-*고급 설정*에서 직접 고를 수 있습니다. 벤치마크 설계, 결과(평가용 문제 13개 × 시드 30개), 이 기본값을 고른 근거는 [docs/BENCHMARK_RESULTS.md](docs/BENCHMARK_RESULTS.md), [docs/ALGORITHM_REVIEW.md](docs/ALGORITHM_REVIEW.md), [docs/BENCHMARK.md](docs/BENCHMARK.md)에 있습니다(한국어 문서). 요약하면, 완전 탐색은 소형 문제 11개 모두에서 0.5초 안에 증명된 최적 설정을 찾았습니다. 큰 문제에서 휴리스틱 알고리즘은 찾은 후보 중 가장 좋은 것을 돌려주며, 그것이 최적이라는 증명은 없습니다.
+*고급 설정*에서 직접 고를 수 있습니다. 계산 원리, 알고리즘, 벤치마크, 참고 문헌의 영어 요약은 [docs/TECHNICAL_OVERVIEW.md](docs/TECHNICAL_OVERVIEW.md)에 있습니다. 전체 벤치마크 설계, 결과(평가용 문제 13개 × 시드 30개), 이 기본값을 고른 근거는 [docs/BENCHMARK_RESULTS.md](docs/BENCHMARK_RESULTS.md), [docs/ALGORITHM_REVIEW.md](docs/ALGORITHM_REVIEW.md), [docs/BENCHMARK.md](docs/BENCHMARK.md)에 있습니다(한국어 문서). 요약하면, 완전 탐색은 소형 문제 11개 모두에서 0.5초 안에 증명된 최적 설정을 찾았습니다. 큰 문제에서 휴리스틱 알고리즘은 찾은 후보 중 가장 좋은 것을 돌려주며, 그것이 최적이라는 증명은 없습니다.
 
 ## 지원 범위와 한계
 
@@ -201,6 +201,7 @@ node e2e/player-compare.mjs     # 플레이어 비교
 node e2e/node-editor.mjs        # 구조도 편집
 node e2e/perf-sim.mjs           # 설비 200개 성능
 node e2e/optimizer-cancel.mjs   # 자동 밸런싱 중단
+node e2e/save.mjs               # 저장 후 새로 고침 30회 반복 (RUNS=n으로 변경)
 ```
 
 스크린샷은 `e2e/shots/`에 저장됩니다(커밋하지 않음). [.github/workflows/ci.yml](.github/workflows/ci.yml)은 타입 검사, 테스트, 빌드, 하위 경로 빌드에서의 주요 브라우저 검사를 실행합니다.
@@ -237,7 +238,7 @@ const best = runOptimization(OPTIMIZATION_PRESETS[0].problem, { algorithm: 'exha
 console.log(best.outcome, best.changes); // optimal-in-space, sorter.baseCost 480 → 720
 ```
 
-명세: [엔진](docs/ENGINE_SPEC.md), [최적화](docs/OPTIMIZER_SPEC.md), [작업 화면](docs/WORKSPACE.md), [공개 전 검수](docs/RELEASE_AUDIT.md). 외부 라이브러리 라이선스: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+기술 개요(영어): [docs/TECHNICAL_OVERVIEW.md](docs/TECHNICAL_OVERVIEW.md). 명세: [엔진](docs/ENGINE_SPEC.md), [최적화](docs/OPTIMIZER_SPEC.md), [작업 화면](docs/WORKSPACE.md), [공개 전 검수](docs/RELEASE_AUDIT.md). 외부 라이브러리 라이선스: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## 기여하기
 

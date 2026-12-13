@@ -38,9 +38,15 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
   const [ready, setReady] = useState(store.getState().ready);
   useEffect(() => {
     if (!store.getState().ready) void store.init().then(() => setReady(true));
+    // Leaving or reloading: hand everything pending to storage now (the write starts synchronously, see
+    // WorkspaceStore.flush). pagehide also covers pages that leave without beforeunload (mobile, bfcache).
     const onUnload = () => void store.flush();
     window.addEventListener('beforeunload', onUnload);
-    return () => window.removeEventListener('beforeunload', onUnload);
+    window.addEventListener('pagehide', onUnload);
+    return () => {
+      window.removeEventListener('beforeunload', onUnload);
+      window.removeEventListener('pagehide', onUnload);
+    };
   }, [store]);
   return (
     <WorkspaceProvider store={store}>

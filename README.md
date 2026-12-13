@@ -118,7 +118,7 @@ Floating-point rounding: a value within 1e-9 × max(1, |bound|) of a goal's boun
 | Genetic algorithm | More combinations and a very small budget; also selectable |
 | Random search | Selectable; used as a baseline in the benchmarks |
 
-You can override the choice in *Advanced settings*. The benchmark design, the results (13 evaluation problems × 30 seeds) and the reasoning behind these defaults are in [docs/BENCHMARK_RESULTS.md](docs/BENCHMARK_RESULTS.md), [docs/ALGORITHM_REVIEW.md](docs/ALGORITHM_REVIEW.md) and [docs/BENCHMARK.md](docs/BENCHMARK.md) (these documents are written in Korean). In short: exhaustive search found the proven best setting on all 11 small problems within 0.5 s. On larger problems the heuristics return the best candidate they found, which is not proven to be the best.
+You can override the choice in *Advanced settings*. An English summary of the calculations, the algorithms, the benchmark and the references is in [docs/TECHNICAL_OVERVIEW.md](docs/TECHNICAL_OVERVIEW.md). The full benchmark design, the results (13 evaluation problems × 30 seeds) and the reasoning behind these defaults are in [docs/BENCHMARK_RESULTS.md](docs/BENCHMARK_RESULTS.md), [docs/ALGORITHM_REVIEW.md](docs/ALGORITHM_REVIEW.md) and [docs/BENCHMARK.md](docs/BENCHMARK.md) (these documents are written in Korean). In short: exhaustive search found the proven best setting on all 11 small problems within 0.5 s. On larger problems the heuristics return the best candidate they found, which is not proven to be the best.
 
 ## What it supports, and its limits
 
@@ -198,6 +198,7 @@ node e2e/player-compare.mjs     # player comparison
 node e2e/node-editor.mjs        # diagram editing
 node e2e/perf-sim.mjs           # 200-facility performance
 node e2e/optimizer-cancel.mjs   # stopping auto-balancing
+node e2e/save.mjs               # save and reload, 30 runs (RUNS=n to change)
 ```
 
 Screenshots go to `e2e/shots/` (not committed). [.github/workflows/ci.yml](.github/workflows/ci.yml) runs the type check, tests, build and the main browser checks on the sub-path build.
@@ -234,7 +235,7 @@ const best = runOptimization(OPTIMIZATION_PRESETS[0].problem, { algorithm: 'exha
 console.log(best.outcome, best.changes); // optimal-in-space, sorter.baseCost 480 → 720
 ```
 
-Specifications: [engine](docs/ENGINE_SPEC.md), [optimizer](docs/OPTIMIZER_SPEC.md), [workspace](docs/WORKSPACE.md), [pre-release audit](docs/RELEASE_AUDIT.md) (in Korean). Third-party licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Technical overview (English): [docs/TECHNICAL_OVERVIEW.md](docs/TECHNICAL_OVERVIEW.md). Specifications: [engine](docs/ENGINE_SPEC.md), [optimizer](docs/OPTIMIZER_SPEC.md), [workspace](docs/WORKSPACE.md), [pre-release audit](docs/RELEASE_AUDIT.md) (in Korean). Third-party licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Contributing
 
