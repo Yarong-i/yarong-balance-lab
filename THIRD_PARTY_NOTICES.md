@@ -1,6 +1,6 @@
 # Third-party notices
 
-Yarong Balance Lab's own license has not been chosen yet. This file lists the third-party software that is **bundled into the web app** (`npm run build` output) and reproduces each license and copyright notice as shipped in the package. The build copies this file unchanged into the published site (`dist/THIRD_PARTY_NOTICES.md`) and stops with an error if a package that contributes code to the bundle is missing from the table below.
+Yarong Balance Lab itself is released under the MIT License (see [LICENSE](LICENSE) in the repository). This file lists the third-party software that is **bundled into the web app** (`npm run build` output) and reproduces each license and copyright notice as shipped in the package. The build copies this file unchanged into the published site (`dist/THIRD_PARTY_NOTICES.md`) and stops with an error if a package that contributes code to the bundle is missing from the table below.
 
 How the list was made: a production build with source maps, listing every `node_modules` package that contributes code to the bundle. Versions are the ones in `package-lock.json` at the time of writing. Tools used only for development and testing (Vite, TypeScript, Vitest, jsdom, Testing Library, fake-indexeddb, playwright-core and their dependencies) are not shipped and are not listed here; their licenses are in their packages under `node_modules/`.
 

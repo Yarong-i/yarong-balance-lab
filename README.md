@@ -239,7 +239,7 @@ Technical overview (English): [docs/TECHNICAL_OVERVIEW.md](docs/TECHNICAL_OVERVI
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. The project's own license has not been chosen yet; see [License](#license).
+Bug reports, ideas and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. Contributions are accepted under the project's [MIT License](LICENSE).
 
 ## How it was made, and use of AI
 
@@ -259,4 +259,6 @@ Most of the code was written by Claude Code under the author's direction and rev
 
 ## License
 
-No license has been chosen for this project yet. Until one is added, the usual copyright rules apply. Third-party components keep their own licenses ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+Yarong Balance Lab is released under the [MIT License](LICENSE). Copyright (c) 2026 Yarong.
+
+The web app bundles third-party open-source packages under their own licenses (MIT, ISC and BSD-3-Clause). Their license texts and copyright notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which is also published with the web app.

@@ -2,7 +2,7 @@
 
 Thank you for your interest. Bug reports, questions, ideas and pull requests are all welcome. Issues and pull requests can be written in English or Korean.
 
-> The project's own license has not been chosen yet (see the README). Please keep this in mind before sending a large contribution; the license will be added before contributions are merged.
+> Yarong Balance Lab is released under the [MIT License](LICENSE). By sending a contribution you agree that it is licensed under the same terms.
 
 ## Reporting a bug
 

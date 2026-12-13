@@ -1,5 +1,12 @@
-# Checks only: type check, unit/UI tests, production build, and browser E2E against the build served
-# under the GitHub Pages sub-path. Nothing is deployed from this workflow.
+# Checks every push and pull request; deploys to GitHub Pages only from pushes to main.
+#
+#   check  type check, unit/UI tests, production build, third-party notices shipped unchanged → artifact "dist"
+#   e2e    browser E2E and the save check against that same build, served under the Pages sub-path
+#   deploy (main only) publishes that same artifact after both jobs pass; a digest of every file in dist/
+#          is compared with the one recorded by "check", so only the verified build can go live
+#
+# Actions are pinned to full commit SHAs (version in the comment). Permissions are read-only except for the
+# deploy job, which gets exactly what the official Pages deployment needs. No personal tokens are used.
 name: CI
 
 on:
@@ -13,18 +20,21 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # superseded pull-request runs are cancelled; runs on main always finish (a deployment is never cut off)
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
     name: Typecheck, tests, build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      dist-digest: ${{ steps.digest.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -34,31 +44,35 @@ jobs:
       - run: npm run build
       - name: Third-party notices shipped unchanged
         run: cmp THIRD_PARTY_NOTICES.md dist/THIRD_PARTY_NOTICES.md
-      - uses: actions/upload-artifact@v4
+      - name: Digest of the build
+        id: digest
+        run: echo "digest=$(cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
-          retention-days: 3
+          if-no-files-found: error
+          retention-days: 7
 
   e2e:
-    name: Browser E2E (Pages sub-path)
+    name: Browser E2E and save check (Pages sub-path)
     needs: check
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       # Google Chrome is preinstalled on GitHub's Ubuntu runners; playwright-core drives it directly.
       CHROME: /usr/bin/google-chrome
       BASE: http://127.0.0.1:4173/yarong-balance-lab/
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist/
@@ -68,15 +82,51 @@ jobs:
         run: |
           node e2e/serve-pages.mjs &
           for i in $(seq 1 30); do curl -sf "$BASE" > /dev/null && break; sleep 1; done
+          curl -sf "$BASE" > /dev/null
       - run: node e2e/home.mjs
       - run: node e2e/verify.mjs
       - run: node e2e/i18n.mjs
       - run: node e2e/player-compare.mjs
       - run: RUNS=3 node e2e/optimizer-cancel.mjs
-      - run: RUNS=5 node e2e/save.mjs
-      - uses: actions/upload-artifact@v4
+      - name: Save regression check
+        run: RUNS=5 node e2e/save.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: e2e-screenshots
           path: e2e/shots/
           retention-days: 7
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [check, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Same build as the one that was checked
+        env:
+          EXPECTED: ${{ needs.check.outputs.dist-digest }}
+        run: |
+          actual=$(cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          echo "checked: $EXPECTED"
+          echo "deploying: $actual"
+          test -n "$EXPECTED" && test "$actual" = "$EXPECTED"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist/
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

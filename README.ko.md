@@ -242,7 +242,7 @@ console.log(best.outcome, best.changes); // optimal-in-space, sorter.baseCost 48
 
 ## 기여하기
 
-버그 신고, 아이디어, 풀 리퀘스트를 환영합니다. 먼저 [CONTRIBUTING.md](CONTRIBUTING.md)를 읽어 주세요. 프로젝트 자체의 라이선스는 아직 정하지 않았습니다. [라이선스](#라이선스)를 참고하세요.
+버그 신고, 아이디어, 풀 리퀘스트를 환영합니다. 먼저 [CONTRIBUTING.md](CONTRIBUTING.md)를 읽어 주세요. 기여한 내용은 프로젝트의 [MIT 라이선스](LICENSE)를 따릅니다.
 
 ## 개발 과정과 AI 사용
 
@@ -262,4 +262,6 @@ Yarong Balance Lab은 한국의 개인 개발자가 기획하고 방향을 정�
 
 ## 라이선스
 
-이 프로젝트의 라이선스는 아직 정하지 않았습니다. 라이선스가 추가되기 전까지는 일반적인 저작권 규칙이 적용됩니다. 외부 구성 요소는 각자의 라이선스를 따릅니다([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+Yarong Balance Lab은 [MIT 라이선스](LICENSE)로 공개합니다. Copyright (c) 2026 Yarong.
+
+웹 앱에는 각자의 라이선스(MIT, ISC, BSD-3-Clause)를 따르는 외부 오픈소스 패키지가 포함되어 있습니다. 라이선스 원문과 저작권 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있으며, 이 파일은 웹 앱과 함께 배포됩니다.

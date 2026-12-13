@@ -2,7 +2,8 @@
   "name": "yarong-balance-lab",
   "private": true,
   "version": "0.1.0",
-  "description": "Economy simulation and balancing lab for tycoon / idle games.",
+  "description": "A browser-based game economy simulator and auto-balancing tool for idle, incremental, and tycoon games.",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22"
