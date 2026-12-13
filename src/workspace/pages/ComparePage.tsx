@@ -78,7 +78,7 @@ function Compare({ project: p, run }: { project: ProjectDoc; run: StoredRun }) {
     const name = t('cmp.saveAsName', { name: p.name });
     const copy = duplicateProject(p, name);
     copy.model = { ...structuredClone(candModel), name };
-    const added = store.importProject(copy, 'new');
+    const added = store.importProject(copy, 'new', 'duplicated');
     store.select(p.id);
     toast(t('cmp.saved', { name: added.name }));
   };

@@ -96,15 +96,20 @@ describe('start screen: which layout', () => {
     expect(home.getAttribute('data-variant')).toBe('returning');
   });
 
-  it('legacy stored data: an untouched sample saved by an older version still means first visit, and nothing is lost', async () => {
+  it('stored data from before P5.3 (no recorded origin): shown as the user’s project, never hidden, nothing changed', async () => {
     const legacy = createProject('scrap', 'ko', undefined, 1234) as Partial<ProjectDoc> & ProjectDoc;
     delete legacy.builtinNames;
     delete legacy.nameKey;
     const storage = stored(legacy);
     storage.meta = { schemaVersion: 1, currentId: legacy.id, lang: 'ko', page: 'simulation' } as MemoryStorage['meta'];
+    const before = snapshot(storage);
     const { home, store } = await mountHome(storage);
-    expect(home.getAttribute('data-variant')).toBe('first');
+    // the app cannot tell whether the user made this one: it is listed, not hidden behind the first-visit screen
+    expect(home.getAttribute('data-variant')).toBe('returning');
+    expect(screen.getAllByTestId('home-project')).toHaveLength(1);
     expect(store.getState().projects.map((p) => p.id)).toEqual([legacy.id]);
+    expect(store.getState().projects[0]!.origin).toBeUndefined();
+    expect(snapshot(storage)).toBe(before);
 
     cleanup();
     const edited = structuredClone(legacy);
@@ -115,6 +120,49 @@ describe('start screen: which layout', () => {
     expect(r2.home.getAttribute('data-variant')).toBe('returning');
     expect(screen.getAllByTestId('home-project')).toHaveLength(1);
     expect(r2.store.getState().projects[0]!.model.facilities[0]!.baseCost).toBe(11);
+  });
+});
+
+describe('project origin (P5.3)', () => {
+  it('empty storage: the auto-created sample is recorded as such and stored; first visit layout', async () => {
+    const storage = new MemoryStorage();
+    const { store, home } = await mountHome(storage);
+    expect(home.getAttribute('data-variant')).toBe('first');
+    await act(() => store.flush());
+    expect([...storage.projects.values()].map((p) => p.origin)).toEqual(['auto-sample']);
+  });
+
+  it('a project the user makes from the same sample, left unchanged, is the user’s own (returning layout after reload)', async () => {
+    const storage = new MemoryStorage();
+    const { store } = await mountHome(storage);
+    fireEvent.click(screen.getByTestId('new-project'));
+    const dlg = await screen.findByTestId('dlg-new');
+    fireEvent.click(within(dlg).getByTestId('tpl-scrap'));
+    fireEvent.click(within(dlg).getByTestId('new-create'));
+    await screen.findByTestId('workspace');
+    expect(store.current!.origin).toBe('created');
+    await act(() => store.flush());
+    cleanup();
+    const again = await mountHome(storage);
+    expect(again.home.getAttribute('data-variant')).toBe('returning');
+    expect(screen.getAllByTestId('home-project')).toHaveLength(2);
+  });
+
+  it('duplicate, import and JSON round trip: the origin is set by this browser, never read from a file', async () => {
+    const storage = new MemoryStorage();
+    const { store } = await mountHome(storage);
+    const sample = store.getState().projects[0]!;
+    expect(sample.origin).toBe('auto-sample');
+    // a file exported from the untouched sample still says "auto-sample" inside, but importing it is a user action
+    fireEvent.change(screen.getByTestId('import-file'), { target: { files: [new File([exportProject(sample)], 's.json', { type: 'application/json' })] } });
+    const dlg = await screen.findByTestId('dlg-import');
+    fireEvent.click(within(dlg).getByTestId('import-go'));
+    await screen.findByTestId('workspace');
+    expect(store.current!.origin).toBe('imported');
+    expect(store.current!.id).not.toBe(sample.id);
+    act(() => void store.duplicate(sample.id, 'copy'));
+    expect(store.current!.origin).toBe('duplicated');
+    expect(store.getState().projects.find((p) => p.id === sample.id)!.origin).toBe('auto-sample');
   });
 });
 

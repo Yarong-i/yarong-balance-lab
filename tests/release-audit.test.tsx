@@ -279,7 +279,7 @@ describe('price impact by goal rebirth → details (P5.2)', () => {
  * Known floating-point limits (investigated in P5.2, intentionally NOT changed: the fix would change calculation rules).
  * These tests pin the current behaviour so a future fix is noticed and docs/RELEASE_AUDIT.md (L-5, L-6) is updated.
  */
-describe('known floating-point limits (documented, unchanged)', () => {
+describe('floating-point limits (L-5 documented and unchanged; L-6 fixed in P5.3)', () => {
   it('L-5: an event that lands exactly on a typed time limit can count as past it (0.1 + 0.2 > 0.3)', () => {
     const m = {
       schemaVersion: 1,
@@ -317,8 +317,9 @@ describe('known floating-point limits (documented, unchanged)', () => {
     expect(n).toBeGreaterThan(20);
   });
 
-  it('L-6: must-meet bounds closer than the 1e-9 relative tolerance are reported as conflicting while the best candidate meets both', async () => {
+  it('L-6 (fixed in P5.3): conflict check and candidate evaluation use one tolerance, so they never disagree', async () => {
     const { createProject } = await import('../src/workspace/model/project.ts');
+    const { detectConflicts, targetDistance, acceptedInterval } = await import('../src/optimizer/index.ts');
     const base = createProject('scrap', 'ko', undefined, 0);
     const v = 79.5675936493;
     const problem = (gap: number) =>
@@ -331,12 +332,41 @@ describe('known floating-point limits (documented, unchanged)', () => {
           { id: 'hi', scenarioId: 'player-1', metric: { kind: 'rebirthCumulativeTime', rebirth: 1 }, type: 'atLeast', value: v + gap, required: true, weight: 1, scale: 1 },
         ],
       }) as OptimizationProblem;
+    // reproduction of the P5.2 case: bounds 2e-8 s apart used to be "conflicting" while the best candidate met both
     const near = runOptimization(problem(2e-8), { algorithm: 'exhaustive', seed: 1 });
-    expect(near.outcome).toBe('infeasible-targets');
+    expect(detectConflicts(problem(2e-8))).toEqual([]);
     expect(near.best!.evaluation.requiredSatisfied).toBe(true);
-    // from about 1e-9 × 79.57 ≈ 8e-8 s apart, both agree again
-    const far = runOptimization(problem(1e-7), { algorithm: 'exhaustive', seed: 1 });
+    expect(near.outcome).toBe('optimal-in-space');
+    // the two tolerances together leave room (≈1.6e-7 s here), but no grid price lands in it: "no candidate in range", still consistent
+    const gapOnly = runOptimization(problem(1e-7), { algorithm: 'exhaustive', seed: 1 });
+    expect(detectConflicts(problem(1e-7))).toEqual([]);
+    expect(gapOnly.best!.evaluation.requiredSatisfied).toBe(false);
+    expect(gapOnly.outcome).toBe('infeasible-in-space');
+    // beyond both tolerances: a real conflict, and no candidate meets both
+    const far = runOptimization(problem(1e-6), { algorithm: 'exhaustive', seed: 1 });
     expect(far.outcome).toBe('infeasible-targets');
     expect(far.best!.evaluation.requiredSatisfied).toBe(false);
+    // property: whenever the conflict check says "conflict", no value is accepted by both targets
+    for (const gap of [0, 1e-12, 1e-9, 5e-8, 1.5e-7, 1.6e-7, 2e-7, 1e-3]) {
+      const p = problem(gap);
+      const [a, b] = p.targets.map((t) => acceptedInterval(t));
+      const lo = Math.max(a![0], b![0]);
+      const hi = Math.min(a![1], b![1]);
+      const conflict = detectConflicts(p).length > 0;
+      expect(conflict).toBe(lo > hi);
+      if (!conflict) for (const x of [(lo + hi) / 2, lo + (hi - lo) * 0.25, lo + (hi - lo) * 0.75]) expect(p.targets.every((t) => targetDistance(t, x) === 0)).toBe(true);
+    }
+  });
+
+  it('L-6 regression: ordinary goals keep their verdicts (equal bounds, clear conflicts, normal ranges)', async () => {
+    const { detectConflicts } = await import('../src/optimizer/index.ts');
+    const t = (id: string, type: 'atMost' | 'atLeast', value: number) => ({ id, scenarioId: 's', metric: { kind: 'goalTime' }, type, value, required: true, weight: 1, scale: 1 });
+    const p = (...targets: ReturnType<typeof t>[]) => ({ targets }) as unknown as OptimizationProblem;
+    expect(detectConflicts(p(t('a', 'atMost', 50), t('b', 'atLeast', 50)))).toEqual([]);
+    expect(detectConflicts(p(t('a', 'atMost', 50), t('b', 'atLeast', 50.001))).map((c) => c.code)).toEqual(['empty-interval']);
+    expect(detectConflicts(p(t('a', 'atMost', 40), t('b', 'atLeast', 60))).map((c) => c.code)).toEqual(['empty-interval']);
+    expect(detectConflicts(p(t('a', 'atMost', 60), t('b', 'atLeast', 40)))).toEqual([]);
+    expect(detectConflicts(p(t('a', 'atMost', -1))).map((c) => c.code)).toEqual(['metric-bound']);
+    expect(detectConflicts(p(t('a', 'atMost', -1e-12)))).toEqual([]); // −0 within rounding is still reachable by 0
   });
 });

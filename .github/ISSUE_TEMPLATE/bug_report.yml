@@ -1,0 +1,59 @@
+name: Bug report
+description: Something does not work, or a result looks wrong.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. English or Korean is fine. (영어나 한국어로 작성해 주세요.)
+        Please do not include personal information.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+      placeholder: |
+        1. Open the Branching Economy sample
+        2. Go to Play results
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where?
+      options:
+        - Start screen / quick trial
+        - My projects (import, export, save)
+        - Game design
+        - Players
+        - Play results
+        - Auto-balancing
+        - Before & after
+        - Language / text
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: numbers
+    attributes:
+      label: If a number looks wrong
+      description: Which value did you expect, and how did you get it (by hand, a spreadsheet, another tool)?
+  - type: textarea
+    id: project
+    attributes:
+      label: Project file
+      description: If the problem is about results or auto-balancing, attach the project exported from My projects → Export JSON (remove anything you do not want to share).
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      placeholder: Chrome 140 on Windows 11
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The commit or date of the version you used, if you know it.

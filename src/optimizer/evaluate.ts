@@ -1,5 +1,5 @@
 import { simulate, type EconomyModel, type SimulationSummary } from '../engine/index.ts';
-import { targetInterval } from './problem.ts';
+import { boundSlack, FLOAT_TOLERANCE, targetInterval } from './problem.ts';
 import type {
   CandidateResult,
   Evaluation,
@@ -21,8 +21,8 @@ export const MISSING_ERROR = 1e6;
 export const INCOMPLETE_BASE = 1e6;
 /** Penalty when the simulation failed (invalid model, overflow, NaN). */
 export const ERROR_PENALTY = 3e6;
-/** Distances within this relative float tolerance of the bound count as 0 (satisfied). */
-export const FLOAT_TOLERANCE = 1e-9;
+/** Distances within this relative float tolerance of the bound count as 0 (satisfied). Defined in problem.ts. */
+export { FLOAT_TOLERANCE };
 
 /**
  * End reasons that mean the ENGINE could not finish the computation, so the
@@ -62,7 +62,7 @@ export function targetDistance(t: Target, value: number): number {
     d = value - hi;
     bound = hi;
   }
-  return d <= FLOAT_TOLERANCE * Math.max(1, Math.abs(bound)) ? 0 : d;
+  return d <= boundSlack(bound) ? 0 : d;
 }
 
 function weightedLoss(results: TargetResult[], targets: Target[]): number {

@@ -126,5 +126,5 @@ export function trialProject(r: TrialResult, lang: Lang, name: string, now = Dat
   const s = setup(lang);
   const model = applyValues(p.model, [s.variable.target], [r.recommendedPrice]);
   const targets = p.optimizer.targets.map((t) => (t.id === s.target.id ? { ...t, type: 'equal' as const, value: r.goal, tolerance: r.tolerance } : t));
-  return { ...p, model, optimizer: { ...p.optimizer, targets } };
+  return { ...p, model, optimizer: { ...p.optimizer, targets }, origin: 'trial' };
 }

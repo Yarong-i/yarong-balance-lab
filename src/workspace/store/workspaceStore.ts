@@ -16,6 +16,7 @@ import {
   type PageId,
   type ProjectContent,
   type ProjectDoc,
+  type ProjectOrigin,
   type StoredRun,
   type TemplateId,
   type UiState,
@@ -115,7 +116,7 @@ export class WorkspaceStore {
         .sort((a, b) => a.createdAt - b.createdAt);
       let currentId = meta?.currentId && list.some((p) => p.id === meta.currentId) ? meta.currentId : (list[0]?.id ?? null);
       if (list.length === 0) {
-        const p = createProject('scrap', lang, undefined, this.now());
+        const p: ProjectDoc = { ...createProject('scrap', lang, undefined, this.now()), origin: 'auto-sample' };
         list = [p];
         currentId = p.id;
         this.dirty.add(p.id);
@@ -126,7 +127,7 @@ export class WorkspaceStore {
       if (this.dirty.size || this.metaDirty) this.schedule();
     } catch (e) {
       // Storage unusable: keep working in memory with the sample, and say so.
-      const p = createProject('scrap', this.state.lang, undefined, this.now());
+      const p: ProjectDoc = { ...createProject('scrap', this.state.lang, undefined, this.now()), origin: 'auto-sample' };
       this.set({
         ready: true,
         loadError: e instanceof Error ? e.message : String(e),
@@ -233,7 +234,7 @@ export class WorkspaceStore {
   }
 
   create(template: TemplateId, name: string): ProjectDoc {
-    const p = createProject(template, this.state.lang, name, this.now());
+    const p: ProjectDoc = { ...createProject(template, this.state.lang, name, this.now()), origin: 'created' };
     p.ui.page = this.state.page;
     this.set({ projects: [...this.state.projects, p], currentId: p.id });
     this.dirty.add(p.id);
@@ -243,7 +244,7 @@ export class WorkspaceStore {
 
   /** Adds a finished, new project (e.g. made from the quick trial) and selects it. Never replaces an existing one. */
   addProject(doc: ProjectDoc): ProjectDoc {
-    const p = this.state.projects.some((x) => x.id === doc.id) ? { ...doc, id: newId('p') } : doc;
+    const p: ProjectDoc = { ...doc, id: this.state.projects.some((x) => x.id === doc.id) ? newId('p') : doc.id, origin: doc.origin ?? 'created' };
     p.ui = { ...p.ui, page: this.state.page };
     this.set({ projects: [...this.state.projects, p], currentId: p.id });
     this.dirty.add(p.id);
@@ -254,7 +255,7 @@ export class WorkspaceStore {
   duplicate(id: string, name: string): ProjectDoc | null {
     const src = this.state.projects.find((x) => x.id === id);
     if (!src) return null;
-    const p = duplicateProject(src, name, this.now());
+    const p: ProjectDoc = { ...duplicateProject(src, name, this.now()), origin: 'duplicated' };
     p.ui = { ...p.ui, page: this.state.page };
     this.set({ projects: [...this.state.projects, p], currentId: p.id });
     this.dirty.add(p.id);
@@ -278,7 +279,7 @@ export class WorkspaceStore {
     this.dirty.delete(id);
     this.deleted.add(id);
     if (projects.length === 0) {
-      const p = createProject('scrap', this.state.lang, undefined, this.now());
+      const p: ProjectDoc = { ...createProject('scrap', this.state.lang, undefined, this.now()), origin: 'auto-sample' };
       projects = [p];
       this.dirty.add(p.id);
     }
@@ -288,9 +289,9 @@ export class WorkspaceStore {
   }
 
   /** Adds an imported project. `overwrite` replaces the project with the same id (caller confirmed). */
-  importProject(p: ProjectDoc, mode: 'new' | 'overwrite'): ProjectDoc {
-    let doc = p;
-    if (mode === 'new' && this.state.projects.some((x) => x.id === p.id)) doc = { ...duplicateProject(p, p.name, this.now()), run: p.run, ui: p.ui };
+  importProject(p: ProjectDoc, mode: 'new' | 'overwrite', origin: ProjectOrigin = 'imported'): ProjectDoc {
+    let doc: ProjectDoc = { ...p, origin };
+    if (mode === 'new' && this.state.projects.some((x) => x.id === p.id)) doc = { ...duplicateProject(p, p.name, this.now()), run: p.run, ui: p.ui, origin };
     const exists = this.state.projects.some((x) => x.id === doc.id);
     const projects = exists ? this.state.projects.map((x) => (x.id === doc.id ? doc : x)) : [...this.state.projects, doc];
     this.histories.delete(doc.id);

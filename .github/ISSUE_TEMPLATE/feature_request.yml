@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest something the tool should model or do.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. English or Korean is fine. (영어나 한국어로 작성해 주세요.)
+        The README section "What it supports, and its limits" lists what is not supported yet.
+  - type: textarea
+    id: situation
+    attributes:
+      label: The game situation
+      description: What are you designing, and what can't you model or check today?
+      placeholder: My game has two currencies, and the second one is earned only by rebirth...
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like
+      description: How the feature could work, from your point of view as a designer.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How you handle it today
+      description: A workaround, a spreadsheet, another tool, or nothing.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Economy structure (new kinds of facilities, currencies, rebirth rules)
+        - Player behaviour (buying styles)
+        - Play results and analysis
+        - Auto-balancing
+        - Import / export / storage
+        - Interface and language
+        - Other

@@ -114,7 +114,15 @@ export interface ProjectDoc {
   nameKey?: TemplateId | null;
   /** In-game currency unit shown after amounts ("gold", "💎"). Empty: the language's default unit. Never converted. */
   currencyUnit?: string;
+  /**
+   * How this project came into this browser's storage (P5.3). Missing on projects saved before P5.3: those are
+   * treated as the user's own, so nothing the user made is ever hidden. Not read from imported files.
+   */
+  origin?: ProjectOrigin;
 }
+
+/** 'auto-sample': created by the app itself because storage was empty; every other value is a user action. */
+export type ProjectOrigin = 'auto-sample' | 'created' | 'duplicated' | 'imported' | 'trial';
 
 /** The undoable part of a project. */
 export interface ProjectContent {

@@ -2,8 +2,10 @@
  * Start screen decisions: does the user have projects of their own, and which ones are recent.
  *
  * On a first visit the store creates the scrap-factory sample on its own (so the workspace is never empty). That
- * sample must not count as "the user's project": a project counts once the user created, imported, renamed,
- * edited or optimized it.
+ * sample must not count as "the user's project". Since P5.3 every project records how it was made (`origin`): only
+ * 'auto-sample' can be "not the user's", and only while it is untouched (not renamed, edited or optimized).
+ * Projects saved before P5.3 carry no origin and always count as the user's own: when the app cannot tell, it
+ * shows the user's projects rather than risk hiding one.
  */
 import { canonical, createProject, type ProjectDoc } from './model/project.ts';
 
@@ -15,8 +17,9 @@ function shape(p: Pick<ProjectDoc, 'model' | 'players' | 'optimizer' | 'currency
 
 let sampleShape: string | null = null;
 
-/** The sample the store creates on its own, still exactly as created (never edited, renamed or run). */
+/** The sample the store created on its own, still exactly as created (never edited, renamed or run). */
 export function isUntouchedSample(p: ProjectDoc): boolean {
+  if (p.origin !== 'auto-sample') return false;
   if (p.template !== 'scrap' || p.run || p.updatedAt !== p.createdAt || p.nameKey !== 'scrap') return false;
   sampleShape ??= shape(createProject('scrap', 'ko', undefined, 0));
   return shape(p) === sampleShape;

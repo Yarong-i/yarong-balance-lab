@@ -3,7 +3,7 @@
  * Pure TypeScript on top of the P0 engine: no DOM, no React — runs in a Web Worker or Node.
  */
 export * from './types.ts';
-export { validateProblem, detectConflicts, targetInterval, metricKey } from './problem.ts';
+export { validateProblem, detectConflicts, targetInterval, acceptedInterval, boundSlack, metricKey } from './problem.ts';
 export {
   evaluateModel,
   compareCandidates,

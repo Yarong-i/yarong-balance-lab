@@ -16,6 +16,24 @@ export function metricKey(m: MetricRef): string {
   }
 }
 
+/**
+ * One numeric policy for "does a value meet a target": a value within FLOAT_TOLERANCE × max(1, |bound|) outside a
+ * bound counts as meeting it (absorbs floating-point rounding of simulated times). Used by the candidate evaluation
+ * (targetDistance) and by the conflict check below, so the two can never disagree.
+ */
+export const FLOAT_TOLERANCE = 1e-9;
+
+/** How far outside `bound` a value may be and still count as meeting it. */
+export function boundSlack(bound: number): number {
+  return FLOAT_TOLERANCE * Math.max(1, Math.abs(bound));
+}
+
+/** The values a target accepts after the float tolerance: [lo − slack, hi + slack] (infinite bounds stay infinite). */
+export function acceptedInterval(t: Target): [number, number] {
+  const [lo, hi] = targetInterval(t);
+  return [Number.isFinite(lo) ? lo - boundSlack(lo) : lo, Number.isFinite(hi) ? hi + boundSlack(hi) : hi];
+}
+
 /** Accepted interval [lo, hi] of a target (lo may be −∞, hi may be +∞). */
 export function targetInterval(t: Target): [number, number] {
   switch (t.type) {
@@ -146,7 +164,7 @@ export function detectConflicts(p: OptimizationProblem): TargetConflict[] {
   for (const t of req) {
     const k = `${t.scenarioId}|${metricKey(t.metric)}`;
     groups.set(k, [...(groups.get(k) ?? []), t]);
-    const [lo, hi] = targetInterval(t);
+    const [lo, hi] = acceptedInterval(t);
     if (hi < 0) out.push({ code: 'metric-bound', targetIds: [t.id], message: `"${t.id}" requires a negative value; metrics are never negative.` });
     if (t.metric.kind === 'purchaseCount' && Math.ceil(lo) > Math.floor(hi)) {
       out.push({ code: 'integer-gap', targetIds: [t.id], message: `"${t.id}" admits no integer purchase count.` });
@@ -157,7 +175,7 @@ export function detectConflicts(p: OptimizationProblem): TargetConflict[] {
     let lo = -Infinity;
     let hi = Infinity;
     for (const t of ts) {
-      const [a, b] = targetInterval(t);
+      const [a, b] = acceptedInterval(t);
       lo = Math.max(lo, a);
       hi = Math.min(hi, b);
     }
@@ -165,7 +183,7 @@ export function detectConflicts(p: OptimizationProblem): TargetConflict[] {
       out.push({
         code: 'empty-interval',
         targetIds: ts.map((t) => t.id),
-        message: `Required targets ${ts.map((t) => `"${t.id}"`).join(', ')} on the same metric cannot hold together (need ≥ ${lo} and ≤ ${hi}).`,
+        message: `Required targets ${ts.map((t) => `"${t.id}"`).join(', ')} on the same metric cannot hold together (need ≥ ${Math.max(...ts.map((t) => targetInterval(t)[0]))} and ≤ ${Math.min(...ts.map((t) => targetInterval(t)[1]))}).`,
       });
     }
   }
@@ -174,7 +192,7 @@ export function detectConflicts(p: OptimizationProblem): TargetConflict[] {
     const n = c.metric.rebirth;
     for (const k of req) {
       if (k.scenarioId !== c.scenarioId || k.metric.kind !== 'rebirthCumulativeTime' || k.metric.rebirth !== n) continue;
-      if (targetInterval(c)[0] > targetInterval(k)[1]) {
+      if (acceptedInterval(c)[0] > acceptedInterval(k)[1]) {
         out.push({
           code: 'cycle-exceeds-cumulative',
           targetIds: [c.id, k.id],

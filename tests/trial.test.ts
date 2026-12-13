@@ -87,22 +87,29 @@ describe('quick trial', () => {
     expect(p.optimizer.targets[0]).toMatchObject({ type: 'equal', value: 90, tolerance: 0.5, required: true });
     expect(p.optimizer.variables).toEqual(fresh.optimizer.variables);
     expect(p.run).toBeNull();
+    expect(p.origin).toBe('trial');
     expect(isUntouchedSample(p)).toBe(false);
   });
 });
 
 describe('start screen decisions', () => {
   it('the auto-created sample is not the user’s own project; edited, renamed, run or other projects are', () => {
-    const s = createProject('scrap', 'ko', undefined, 5);
+    const auto = (lang: 'ko' | 'en', name?: string) => ({ ...createProject('scrap', lang, name, 5), origin: 'auto-sample' as const });
+    const s = auto('ko');
     expect(isUntouchedSample(s)).toBe(true);
-    expect(isUntouchedSample(createProject('scrap', 'en', undefined, 5))).toBe(true);
+    expect(isUntouchedSample(auto('en'))).toBe(true);
+    // P5.3: the same content made by the user (or with no recorded origin, saved before P5.3) is the user's own
+    expect(isUntouchedSample({ ...s, origin: 'created' })).toBe(false);
+    expect(isUntouchedSample({ ...s, origin: 'imported' })).toBe(false);
+    expect(isUntouchedSample({ ...s, origin: undefined })).toBe(false);
+    expect(hasOwnProjects([{ ...s, origin: 'created' }])).toBe(true);
     expect(hasOwnProjects([s])).toBe(false);
     expect(hasOwnProjects([])).toBe(false);
     expect(hasOwnProjects([s, createProject('blank', 'ko', undefined, 6)])).toBe(true);
     expect(isUntouchedSample({ ...s, updatedAt: 9 })).toBe(false);
     expect(isUntouchedSample({ ...s, nameKey: null, name: 'Mine' })).toBe(false);
-    expect(isUntouchedSample(createProject('scrap', 'ko', 'Mine', 5))).toBe(false);
-    expect(isUntouchedSample(createProject('players', 'ko', undefined, 5))).toBe(false);
+    expect(isUntouchedSample(auto('ko', 'Mine'))).toBe(false);
+    expect(isUntouchedSample({ ...createProject('players', 'ko', undefined, 5), origin: 'auto-sample' })).toBe(false);
     const edited = structuredClone(s);
     edited.model.facilities[0]!.baseCost += 1;
     expect(isUntouchedSample(edited)).toBe(false);

@@ -1,133 +1,261 @@
 # Yarong Balance Lab
 
-Yarong Balance Lab은 타이쿤·방치형 게임의 밸런스 설정값을 찾는 웹 도구입니다. 개발자가 성장 시간, 재화 수급, 환생 시간, 업그레이드 간격 같은 목표를 입력하면, 경제 시뮬레이션과 자동 최적화로 그 목표에 맞는 설정값을 탐색합니다. 설치나 회원가입 없이 쓸 수 있고, 한국어와 영어를 지원하는 오픈소스 프로그램을 목표로 합니다.
+**Design your game economy. Simulate progression. Find better balance.**
 
-> **현재 단계: P5.2 (시작 화면과 1분 체험).** 이전 단계 P5.1의 공개 전 검수 결과는 [docs/RELEASE_AUDIT.md](docs/RELEASE_AUDIT.md)에 있습니다. 앱은 시작 화면에서 열립니다. 처음 방문하면 1분 체험(폐품 공장 예제의 분류기 가격을 실제 자동 밸런싱으로 찾아보기)·새 프로젝트·가져오기를, 프로젝트가 있으면 최근 작업 목록을 먼저 보여 줍니다. P0 경제 시뮬레이션 엔진과 P1.5 자동 밸런싱 엔진 위에 작업 화면을 구현했습니다. 내 프로젝트, 게임 설계(구조도·표 편집, 되돌리기), 플레이어 설정, 플레이 결과(돈의 흐름, 가장 오래 기다린 구간·환생 전 회수·가격 시험·설비별 가격 영향 분석·플레이어 비교 포함), 자동 밸런싱(추천 알고리즘 자동 선택, 고급 설정에서 4종 직접 선택, Web Worker), 변경 전후 비교(적용·적용 되돌리기·별도 프로젝트 저장)를 초보자도 이해할 수 있는 용어와 도움말로 제공합니다. 화면은 한국어와 영어를 지원하며 브라우저 언어로 자동 시작하고(한국어 외에는 영어), 직접 고른 언어를 기억합니다. 예제 이름은 언어에 맞게 보이되 사용자가 바꾼 이름은 그대로 두며, 프로젝트는 브라우저 IndexedDB에 자동 저장되고 JSON으로 내보내고 가져올 수 있습니다. 로그인, 클라우드 저장, 원격 배포는 아직 없습니다.
+A browser-based economy simulator and auto-balancing tool for idle, incremental, and tycoon games.
 
-## 실행
+No installation. No account. Runs entirely in your browser.
 
-Node.js 22 이상이 필요합니다.
+[한국어 문서 (Korean)](README.ko.md)
+
+> **Web demo:** not published yet. A hosted version (GitHub Pages) is planned. Until then, run it locally with Node.js; see [Run locally](#run-locally). There is no account and no server: every calculation runs in your browser and projects are saved in the browser's own storage (IndexedDB).
+
+![Quick trial: the app finds the sorter price for a 90-second first rebirth, then opens it as a project](docs/assets/quick-trial-demo.gif)
+
+*Quick trial in the production build: pick a goal, run auto-balancing, get a recommended price, start a project from it (24 s, real calculations).*
+
+## Contents
+
+- [Two real examples](#two-real-examples)
+- [The problem](#the-problem)
+- [Quick start](#quick-start)
+- [Features](#features)
+- [How auto-balancing works](#how-auto-balancing-works)
+- [Algorithms and benchmarks](#algorithms-and-benchmarks)
+- [What it supports, and its limits](#what-it-supports-and-its-limits)
+- [Run locally](#run-locally)
+- [Tests](#tests)
+- [Tech stack](#tech-stack)
+- [Contributing](#contributing)
+- [How it was made, and use of AI](#how-it-was-made-and-use-of-ai)
+- [Feedback and contact](#feedback-and-contact)
+
+## Two real examples
+
+### What if lowering a price actually makes progression slower?
+
+In the **Branching Economy** sample, player **A · Impulse buyer** uses the buying style *Buy whenever affordable*. Its first rebirth takes 1,969.28 s. Changing only the first purchase price of the **Market Stall**:
+
+| Market Stall price | First rebirth | Compared with the sample |
+| --- | --- | --- |
+| 15 coins (sample) | 1,969.28 s | — |
+| 13.5 coins (10% lower) | 1,970.12 s | 0.83 s **later** |
+| 16.5 coins (10% higher) | 1,964.67 s | 4.62 s **sooner** |
+
+Why: each Market Stall level adds 1 coin/s and each Workshop level adds 12 coins/s. A cheaper stall becomes affordable more often, and this player buys whatever it can afford, so it keeps buying stalls and reaches Workshop levels later. From the 24th purchase on, the purchase order is different, and the player makes 112 purchases before the first rebirth instead of 111. At 16.5 coins the opposite happens: the first Workshop moves from the 22nd purchase to the 21st, and the run needs 110 purchases.
+
+This result belongs to this sample and this buying style. With another buying style or other numbers, the direction can be different. *Play results → Which prices have the biggest impact?* finds cases like this: it marks the row with "Order changes", and *Details* shows where the order splits.
+
+![Price impact analysis on the Branching Economy sample: lowering the Market Stall price by 10% makes the first rebirth 0.83 s later](docs/assets/price-impact.png)
+
+### Quick trial: hit a 90-second first rebirth
+
+The start screen offers a one-minute trial on the **Scrap Factory** sample (one regular player, income ×1, a fixed build order):
+
+- Goal: first rebirth in 90 s, ±0.5 s
+- One value may change: the Sorter's first purchase price, 240–960 coins in steps of 10, which gives **73 combinations**, all evaluated
+- **3** prices meet the goal (720, 730 and 740 coins). The recommended one is the one that changes the current price the least.
+- Result: Sorter **480 → 720 coins**, first rebirth **79.57 s → 89.57 s**
+
+The trial uses the same simulation engine and the same auto-balancing code as the rest of the app; there is no separate formula. You can check the numbers independently: in this sample, each coin of the Sorter's price adds 1/24 s to the first rebirth (79.5675936493 + (price − 480) / 24 s), which the test suite verifies against direct simulations.
+
+## The problem
+
+In idle, incremental and tycoon games, the time between "I can buy the next thing" moments *is* the game. Those times come from many interacting numbers: prices, price growth, income per level, multipliers, unlock requirements and rebirth costs. Changing one number moves every later purchase, and different players buy in different orders.
+
+Spreadsheets handle a single fixed purchase order well but get hard to maintain once the order depends on prices and on how a player buys. Yarong Balance Lab simulates the whole run purchase by purchase for each player type, shows where players wait, and can search for settings that meet timing goals you set.
+
+## Quick start
+
+1. Open the app (see [Run locally](#run-locally)). It starts on the start screen.
+2. Click **Try it now** for the quick trial, or **New project** to start from a blank page or a sample (Scrap Factory, Branching Economy, Two Players).
+3. **Game design**: add facilities and set prices, income and requirements in the diagram or the table.
+4. **Players**: define player types (income multiplier, buying style).
+5. **Play results**: see the time to each rebirth, where players waited longest, money flow and price impact, or compare players.
+6. **Auto-balancing**: choose which values may change and the results you want, then click **Start auto-balancing**.
+7. **Before & after**: compare the recommendation with the original, then apply it, undo it, or save it as a new project.
+
+Projects are saved automatically in the browser. Use **My projects** to export a project as JSON or import one.
+
+## Features
+
+| Screen | What you can do |
+| --- | --- |
+| Start screen | Quick trial, new project, import, recent projects with their real first-rebirth time |
+| Game design | Facilities on a node diagram or a table; prices, price growth, max level, income per level, income multiplier per level, requirements (facility + level); undo and redo |
+| Players | Several player types per project: income multiplier and buying style (buy whenever affordable, buy the most efficient, follow a build order, buy at random with a seed) |
+| Play results | Time to each rebirth and to the goal, purchase timeline, longest waits, payback before rebirth, money flow, "what if the price were different?", price impact per facility, player comparison |
+| Auto-balancing | Values to change (min, max, step), goals (equal with tolerance, at least, at most, range), must-meet or optional goals, automatic algorithm choice, progress and stop |
+| Before & after | Original vs recommended values and results per player, up to five candidates, apply / undo apply / save as new project |
+| Everywhere | English and Korean (chosen from the browser language, switchable), JSON export and import, auto-save |
+
+The three samples are made-up economies for learning the tool. They do not reproduce the rules or numbers of any real game.
+
+![Game design: the Branching Economy sample on the node diagram](docs/assets/economy-graph.png)
+
+![Play results → Compare players: the Two Players sample](docs/assets/player-comparison.png)
+
+![Auto-balancing settings for the Scrap Factory sample](docs/assets/auto-balancing.png)
+
+![Before & after: Sorter 480 → 720 coins, first rebirth 79.57 s → 89.57 s](docs/assets/before-after.png)
+
+## How auto-balancing works
+
+1. **Values to change.** Each one has a minimum, a maximum and a step, which makes a grid. When the current value lies within the range it is added to the grid, so "change nothing" is a candidate.
+2. **Goals.** A goal reads one result of one player: time to the n-th rebirth, the length of one rebirth cycle, time to a facility's first purchase, the longest wait between purchases, the longest wait before a rebirth, the total number of purchases, or the time to the goal. The condition is *equal to* (with a ± tolerance), *at least*, *at most* or *in a range*. Goals are either must-meet or optional and have a weight.
+3. **Evaluation.** Every candidate is simulated for every player with the same engine as *Play results*. Each goal's distance from its accepted range is divided by its scale; candidates are scored by the weighted mean of squared errors.
+4. **Ranking.** Candidates that meet every must-meet goal come first. Then the lower total error. Among equally good candidates, the one with the **smallest change** from the current values wins, then the one with fewer changed values.
+5. **Result.** The app labels the result honestly: "every combination was calculated, this is the best setting" only when the whole grid was evaluated without calculation errors. Otherwise the result is "the best setting among the candidates tried". If must-meet goals cannot all hold together, the app says so before you run.
+
+Floating-point rounding: a value within 1e-9 × max(1, |bound|) of a goal's bound counts as meeting it. The goal-conflict check uses the same rule, so the two never disagree.
+
+## Algorithms and benchmarks
+
+| Algorithm | When the app uses it |
+| --- | --- |
+| Exhaustive search | At most 100,000 combinations (default). Proves the best setting within the grid. |
+| Differential evolution | More combinations than that, evaluation budget of 1,000 or more |
+| Genetic algorithm | More combinations and a very small budget; also selectable |
+| Random search | Selectable; used as a baseline in the benchmarks |
+
+You can override the choice in *Advanced settings*. The benchmark design, the results (13 evaluation problems × 30 seeds) and the reasoning behind these defaults are in [docs/BENCHMARK_RESULTS.md](docs/BENCHMARK_RESULTS.md), [docs/ALGORITHM_REVIEW.md](docs/ALGORITHM_REVIEW.md) and [docs/BENCHMARK.md](docs/BENCHMARK.md) (these documents are written in Korean). In short: exhaustive search found the proven best setting on all 11 small problems within 0.5 s. On larger problems the heuristics return the best candidate they found, which is not proven to be the best.
+
+## What it supports, and its limits
+
+**Supported economy structure**
+
+- One currency, a base income per second, and an income multiplier per player type
+- Facilities: first purchase price with geometric price growth per level, max level, fixed income per level, an income multiplier per level that applies to all income (compounding), requirements on other facilities' levels, and whether a facility can be bought
+- Rebirth: geometrically growing cost, an income bonus per rebirth, currency and facilities reset or kept, a target number of rebirths
+- Starting currency (given again after a reset), a maximum play time
+- Several player types in one project, each with a buying style
+
+**How the simulation behaves**
+
+- It is deterministic and continuous in time: currency grows continuously and the simulation jumps to the next purchase or rebirth. There are no frames or ticks, no reaction time and no offline time.
+- Players follow rules, not people. *Buy the most efficient* is a heuristic. No buying style is guaranteed to be the fastest way to play, and none predicts how real people play.
+- *Buy at random* uses one fixed seed per player, so each result is one random run, not an average or a distribution.
+- A rebirth happens as soon as it is possible.
+- Numbers are double-precision floating point. Limits: 500 facilities, level 1,000,000, 1,000,000 events; a run that hits a limit is shown as an error, not as a result.
+
+**Auto-balancing**
+
+- Proven best only when every combination of the grid was evaluated without calculation errors, and only within the ranges and steps you set.
+- Heuristic algorithms return the best candidate found; when many settings are equally good, the smallest change is not guaranteed.
+
+**Not supported**
+
+- Several currencies, rebirth-only currencies or shops, several prestige layers
+- Offline or idle rewards, time-limited boosts or events, ad rewards, random rewards
+- Selling facilities, buying several levels at once, discount upgrades, multipliers that boost only one facility
+- Price curves other than geometric, income curves that change with level
+- Consumables, storage limits, production chains (materials → products), real travel or walking time, pets or companions
+- Payments, except as a player's income multiplier
+- Accounts, cloud sync or sharing: projects live in one browser's storage until you export them
+
+The tool has been checked against its own test suite and independent calculations. It has **not** yet been validated against a shipped game.
+
+Tested on desktop Chrome at 1280×720 and larger.
+
+## Run locally
+
+Requirements: [Node.js](https://nodejs.org/) 22 or later (developed with 22.24.0).
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173/
-npm test           # Vitest (엔진, 최적화, 작업 화면 UI 테스트)
-node e2e/home.mjs  # 시작 화면·1분 체험 검증과 3개 해상도 스크린샷 (dev 서버 실행 중, Chrome 필요: CHROME=경로, BASE=URL)
-node e2e/verify.mjs  # 브라우저 E2E 검증 (dev 서버 실행 중, Chrome 필요: CHROME=경로, BASE=URL)
-node e2e/node-editor.mjs  # 노드 편집기 조작 검증 (같은 조건)
-node e2e/i18n.mjs  # 언어 자동 선택·전환·영어 전체 흐름·영어 레이아웃 검증 (같은 조건)
-node e2e/insight.mjs  # 플레이 결과 분석과 가격 시험 검증 (같은 조건)
-node e2e/impact.mjs  # 설비별 가격 영향 분석, 진행률·중단·성능 검증 (같은 조건)
-node e2e/player-compare.mjs  # 플레이어 비교 문장·차트·예외·레이아웃 검증 (같은 조건)
-node e2e/perf-sim.mjs  # 설비 200개 플레이 결과 화면 성능 측정 (같은 조건)
-node e2e/optimizer-cancel.mjs  # 자동 밸런싱 중단 반복 검증 (RUNS=10 기본, 같은 조건)
-npm run build && node e2e/serve-pages.mjs  # GitHub Pages처럼 /yarong-balance-lab/ 하위 경로로 빌드 제공 (BASE=http://127.0.0.1:4173/yarong-balance-lab/ 로 위 E2E 실행)
-npm run typecheck  # 엔진(DOM 없음), 앱, 테스트를 각각 타입 검사
-npm run bench      # P0 요약 모드 성능 측정 (순수 Node)
-npm run bench:opt  # P1 무작위 탐색 vs 유전 알고리즘 비교 (시드 20개)
-npm run bench:tune   # P1.5 GA·DE 하이퍼파라미터 조정 (조정용 문제만)
-npm run bench:study  # P1.5 최종 비교 (평가용 문제 13개, 시드 30개)
-npm run build      # dist/ 생성 (상대 경로 기반이라 GitHub Pages 하위 경로에서도 동작)
+npm ci
+npm run dev      # http://localhost:5173
 ```
 
-## 구조
+Production build:
+
+```bash
+npm run build    # type check + build into dist/
+```
+
+The build uses relative asset paths, so `dist/` can be served from any sub-path. To try it the way GitHub Pages would serve it (under `/yarong-balance-lab/`):
+
+```bash
+node e2e/serve-pages.mjs   # http://127.0.0.1:4173/yarong-balance-lab/
+```
+
+## Tests
+
+```bash
+npm run typecheck   # engine, app and tests
+npm test            # unit and UI tests (Vitest, jsdom)
+```
+
+Browser end-to-end checks use the Chrome installed on your machine (set `CHROME=/path/to/chrome` if it is not in the default place) and a running app (`BASE=<url>`, default `http://127.0.0.1:5173/`):
+
+```bash
+npm run dev                     # in another terminal
+node e2e/home.mjs               # start screen and quick trial
+node e2e/verify.mjs             # every screen, KO/EN, reload, auto-balancing
+node e2e/i18n.mjs               # language choice and English layout
+node e2e/insight.mjs            # play result analysis
+node e2e/impact.mjs             # price impact analysis
+node e2e/player-compare.mjs     # player comparison
+node e2e/node-editor.mjs        # diagram editing
+node e2e/perf-sim.mjs           # 200-facility performance
+node e2e/optimizer-cancel.mjs   # stopping auto-balancing
+```
+
+Screenshots go to `e2e/shots/` (not committed). [.github/workflows/ci.yml](.github/workflows/ci.yml) runs the type check, tests, build and the main browser checks on the sub-path build.
+
+## Tech stack
+
+- TypeScript, React 19, Vite
+- Simulation engine and optimizer in plain TypeScript (no DOM or React), run in Web Workers
+- Recharts for charts, React Flow (`@xyflow/react`) for the diagram
+- IndexedDB for storage
+- Vitest, jsdom and Testing Library for tests; `playwright-core` with system Chrome for browser checks
 
 ```text
-src/engine/          순수 TypeScript 엔진. React·DOM·Node API에 의존하지 않음
-  types.ts           모델, 옵션, 결과 타입과 단위 정의
-  formulas.ts        가격, 배율, 수익, 환생 공식
-  validation.ts      구조·범위·순환 선행 조건·오버플로 검증
-  serialization.ts   JSON 직렬화와 복원 (키 순서 고정)
-  compiled.ts        인덱스 기반 모델 뷰, 구매 가능 여부 판정
-  strategies.ts      구매 전략 A, B, C, D(보조)
-  simulator.ts       이벤트 기반 시뮬레이터
-  rng.ts             시드 기반 PRNG (Mulberry32)
-  examples.ts        가상 예제 모델 2종
-src/optimizer/       P1 자동 밸런싱. 순수 TypeScript이며 P0 엔진의 simulate()만 사용
-  types.ts           변수, 목표, 시나리오, 결과 타입
-  variables.ts       변경 단위 격자(도메인), 원본을 보존하는 값 적용
-  problem.ts         문제 검증, 사전 목표 충돌 검출
-  evaluate.ts        정규화 오차, 가중 손실, 벌점, 후보 우선순위
-  optimizer.ts       완전 탐색, 무작위 탐색, 유전 알고리즘, 캐시, 진행률·취소
-  de.ts              차분 진화 (DE/rand/1/bin, 정수 격자 처리)
-  diagnostics.ts     추천 설정 진단 (경계값, 무력화된 설비 등)
-  presets.ts         독립 검산용 검증 문제 1~4
-src/workers/         Web Worker와 클라이언트 (runId로 이전 실행 격리, terminate로 취소)
-src/workspace/        P2 작업 화면 (src/main.tsx가 렌더링)
-  model/             프로젝트 문서, 예제 기본 이름(builtinNames.ts), 편집 함수, 되돌리기 기록, JSON 입출력, 최적화 문제 구성
-  store/             작업 공간 상태, IndexedDB 저장소, 최적화 실행기
-  pages/             시작 화면(HomePage), 프로젝트, 경제 구조, 플레이어, 시뮬레이션, 자동 밸런싱, 결과 비교
-  home.ts            시작 화면 판단 (자동으로 만든 예제와 사용자 프로젝트 구분, 최근 순서)
-  trial.ts           1분 체험: 폐품 공장 예제에 자동 밸런싱(완전 탐색)을 그대로 실행
-  ui/                공용 컨트롤, 아이콘, 차트
-  i18n.ts            한국어/영어 문구 (키 일치·자리표시자는 tests/i18n.test.ts가 검사)
-  locale.ts          지원 언어 목록, 브라우저 언어 자동 선택
-  analysis.ts        플레이 결과 분석: 가장 긴 대기, 환생 전 회수, 가격 시험 비교
-  impact.ts          설비별 가격 영향: 시험 가격, 결과 분류, 순위 (impactRunner.ts: 워커 실행·진행률·중단)
-  playerCompare.ts   플레이어 비교: 결과 값 추출, 차이·변화율·속도, 구매 순서·설비·회차별 차이
-  ui/chartData.ts    화면용 차트 데이터 축소 (실제 점만 사용, 극값·환생 지점 유지)
-e2e/home.mjs         시작 화면·1분 체험 검증 (BalanceLab.html 시안이 있으면 같은 크기로 캡처해 비교)
-e2e/verify.mjs       Playwright 브라우저 검증과 3개 해상도 스크린샷 (e2e/shots/, 커밋 제외)
-e2e/node-editor.mjs  노드 편집기 선택·삭제·연결 해제 검증
-e2e/i18n.mjs         언어 자동 선택·전환, 이름 보존, 영어 레이아웃 검증
-e2e/insight.mjs      플레이 결과 분석(가장 긴 대기, 회수, 가격 시험) 검증
-e2e/impact.mjs       설비별 가격 영향 분석 검증 (e2e/fixtures/stress-200.json: 설비 200개 성능 확인용 생성 모델)
-e2e/player-compare.mjs  플레이어 비교 검증
-e2e/perf-sim.mjs     큰 모델의 플레이 결과 화면 성능 측정
-e2e/optimizer-cancel.mjs  자동 밸런싱 중단 반복 검증
-e2e/serve-pages.mjs  하위 경로 정적 서버 (GitHub Pages 동작 확인용)
-.github/workflows/ci.yml  CI: 타입 검사, 테스트, 빌드, 하위 경로 E2E (배포 없음)
-tests/               Vitest
-bench/benchmark.ts   P0 성능 측정
-bench/optimizer-compare.ts  P1 알고리즘 비교
-bench/problems.ts    P1.5 벤치마크 문제 (조정용 2개, 평가용 13개)
-bench/tune.ts, bench/study.ts  P1.5 조정 및 최종 비교
-docs/ENGINE_SPEC.md  계산 규칙, 단위, 전략 규칙, 동률 처리
-docs/BENCHMARK.md    P0 성능 측정 기록
-docs/OPTIMIZER_SPEC.md   P1 평가 함수, 알고리즘, 판정 규칙
-docs/OPTIMIZER_REPORT.md P1 독립 검산 결과, 알고리즘 비교, 브라우저 검증
-docs/REFERENCES.md       P1.5 문헌 및 공개 코드 조사
-docs/ALGORITHM_REVIEW.md P1.5 엔진 점검, DE 설계, 권고
-docs/BENCHMARK_RESULTS.md P1.5 벤치마크 결과와 재현 방법
-docs/WORKSPACE.md        P2 작업 화면: 메뉴, 저장, 적용 규칙, 디자인 차이
+src/engine/      simulation engine (plain TypeScript, no DOM)
+src/optimizer/   auto-balancing: problem checks, scoring, the four algorithms
+src/workers/     Web Worker clients (runs can be stopped)
+src/workspace/   the app: pages, project model, storage, English and Korean text
+tests/           Vitest unit and UI tests
+e2e/             browser checks with system Chrome
+bench/           algorithm benchmarks (npm run bench:study and others, see docs/BENCHMARK.md)
+docs/            specifications and reports
 ```
 
-`tsconfig.engine.json`(엔진과 최적화 모듈)은 `lib: ["ES2022"]`만 사용합니다. 따라서 엔진 코드에서 DOM API를 쓰면 타입 검사가 실패합니다.
-
-## 엔진 사용 예
+The engine and the optimizer can be used from code without the app:
 
 ```ts
 import { simulate, scrapInspiredExample } from './src/engine/index.ts';
-
-const result = simulate(scrapInspiredExample.model, {
-  strategy: { type: 'efficiency' },   // 'cheapest' | 'efficiency' | 'ordered' | 'random'
-  recordMode: 'summary',              // 'detailed'면 timeline과 incomeSeries도 기록
-  seed: 1,
-});
-console.log(result.summary.endReason, result.summary.totalSeconds);
-```
-
-계산 규칙은 [docs/ENGINE_SPEC.md](docs/ENGINE_SPEC.md)를 참고하세요.
-
-## 자동 밸런싱 사용 예
-
-```ts
 import { runOptimization, OPTIMIZATION_PRESETS } from './src/optimizer/index.ts';
 
-const problem = OPTIMIZATION_PRESETS[0].problem;                  // 검증 1: 분류기 가격 하나만 변경
-const r = runOptimization(problem, { algorithm: 'exhaustive' });  // 'random' | 'genetic' | 'differential', seed, maxEvaluations …
-console.log(r.outcome, r.changes);                                // optimal-in-space, sorter.baseCost 480 → 720
+const run = simulate(scrapInspiredExample.model, { strategy: { type: 'efficiency' }, recordMode: 'summary', seed: 1 });
+console.log(run.summary.endReason, run.summary.totalSeconds);
+
+const best = runOptimization(OPTIMIZATION_PRESETS[0].problem, { algorithm: 'exhaustive' });
+console.log(best.outcome, best.changes); // optimal-in-space, sorter.baseCost 480 → 720
 ```
 
-규칙은 [docs/OPTIMIZER_SPEC.md](docs/OPTIMIZER_SPEC.md), 검증 결과는 [docs/OPTIMIZER_REPORT.md](docs/OPTIMIZER_REPORT.md)를 참고하세요.
+Specifications: [engine](docs/ENGINE_SPEC.md), [optimizer](docs/OPTIMIZER_SPEC.md), [workspace](docs/WORKSPACE.md), [pre-release audit](docs/RELEASE_AUDIT.md) (in Korean). Third-party licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## 예제 모델
+## Contributing
 
-두 예제 모두 가상 모델이며, 실제 게임의 규칙이나 수치를 재현하지 않습니다.
+Bug reports, ideas and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. The project's own license has not been chosen yet; see [License](#license).
 
-- **폐품 공장 구조 참고 가상 예제** (`scrap-inspired`): 순차 해금되는 1회성 설비와 고정 환생 비용 구조만 참고했습니다. 설비 고정 생산량은 임의로 정한 값이고, 수익 배율은 ×1.6/×1.6/×1.6/×1.5입니다.
-- **분기형 가상 타이쿤** (`branching-tycoon`): 구매 전략에 따라 결과가 달라지도록 설계한 모델입니다.
+## How it was made, and use of AI
 
-## 라이선스
+Yarong Balance Lab is planned and directed by a solo developer in Korea. It started from the friction of designing a real game economy: checking how long players wait for each purchase meant rebuilding spreadsheets every time a price changed.
 
-아직 정하지 않았습니다. 공개 전에 결정할 예정입니다.
+The author is responsible for the idea, the product direction, the requirements, usability reviews and judging every result. AI tools were used heavily:
+
+- **ChatGPT** for design discussions, technical research and checking calculations
+- **Claude Code** for writing the implementation and the automated tests
+
+Most of the code was written by Claude Code under the author's direction and review; it was not all written by hand. Results are checked with automated tests, independent calculations and browser checks, but they have not yet been validated in a shipped game.
+
+## Feedback and contact
+
+- Questions, bugs and ideas: GitHub Issues in this repository (templates are provided)
+- Email: yarong0821@gmail.com
+
+## License
+
+No license has been chosen for this project yet. Until one is added, the usual copyright rules apply. Third-party components keep their own licenses ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
