@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import './dom-setup.ts';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Profiler } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Workspace } from '../src/workspace/Workspace.tsx';
 import { MemoryStorage } from '../src/workspace/store/storage.ts';
@@ -134,5 +135,43 @@ describe('economy editor (P2-B)', () => {
   it('renders the node editor with one node per facility and one edge per prerequisite', async () => {
     await mountEconomy('node');
     await waitFor(() => expect(screen.getAllByTestId('fnode')).toHaveLength(4));
+  });
+});
+
+describe('fields follow the selected facility in the same paint (P5.4)', () => {
+  // CI found "FurnaceSmelter": the name field kept the previous facility's text for one paint and synced in an
+  // effect, so typing that started in that gap was appended to the stale text. React's Profiler onRender runs
+  // at commit time, before passive effects, so it sees exactly what was painted.
+  it('the name and number fields show the new facility at the commit that selects it', async () => {
+    const store = new WorkspaceStore(new MemoryStorage(), { lang: 'en' });
+    const painted: { heading: string; name: string; cost: string }[] = [];
+    const onRender = () => {
+      const panel = document.querySelector('[data-testid=facility-panel]');
+      if (!panel) return;
+      painted.push({
+        heading: panel.querySelector('h2')!.textContent ?? '',
+        name: (panel.querySelector('[data-testid=panel-name]') as HTMLInputElement).value,
+        cost: (panel.querySelector('[data-testid=panel-baseCost]') as HTMLInputElement).value,
+      });
+    };
+    render(
+      <Profiler id="ws" onRender={onRender}>
+        <Workspace store={store} />
+      </Profiler>,
+    );
+    await screen.findByTestId('workspace');
+    await waitFor(() => expect(store.getState().ready && store.current !== null).toBe(true));
+    act(() => {
+      store.setPage('economy');
+      store.setUi({ editorMode: 'table' });
+    });
+    for (const id of ['furnace', 'compressor', 'final-unit', 'sorter']) {
+      painted.length = 0;
+      act(() => store.setUi({ selectedFacilityId: id }));
+      const f = store.current!.model.facilities.find((x) => x.id === id)!;
+      expect(painted.length).toBeGreaterThan(0);
+      for (const s of painted) expect(s).toEqual({ heading: s.heading, name: s.heading, cost: String(f.baseCost) });
+      expect(painted[0]!.name).toBe((screen.getByTestId('panel-name') as HTMLInputElement).value);
+    }
   });
 });

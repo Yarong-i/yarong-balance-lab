@@ -122,7 +122,8 @@ export function FacilityPanel(props: {
   const impact = removeElements(project, [f.id], []).report;
 
   return (
-    <aside className="panel pad fields" data-testid="facility-panel">
+    // keyed by facility: a field never carries its text or focus session over to another facility
+    <aside key={f.id} className="panel pad fields" data-testid="facility-panel">
       <div className="row">
         <span className="ic">
           <Icon name={FACILITY_ICONS[idx % FACILITY_ICONS.length]!} />

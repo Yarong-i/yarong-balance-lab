@@ -86,8 +86,8 @@ export function PlayersPage() {
       </div>
 
       <div className="two">
-        <PlayerInfo project={p} player={sel} onDelete={() => setConfirmDelete(sel.id)} />
-        <StrategyPanel project={p} player={sel} />
+        <PlayerInfo key={`info:${sel.id}`} project={p} player={sel} onDelete={() => setConfirmDelete(sel.id)} />
+        <StrategyPanel key={`strategy:${sel.id}`} project={p} player={sel} />
       </div>
       <p className="foot">
         <Icon name="help" size={14} />

@@ -50,6 +50,13 @@ export function NumberField(props: {
   const session = useRef('');
   const id = useId();
 
+  // A new value while not focused is shown in the same render. Syncing only in an effect left the previous
+  // value on screen for one paint, and typing that started in that gap was appended to the stale text.
+  const [shownValue, setShownValue] = useState(value);
+  if (!focused && shownValue !== value) {
+    setShownValue(value);
+    setText(value === null ? '' : String(value));
+  }
   useEffect(() => {
     if (!focused) setText(value === null ? '' : String(value));
   }, [value, focused]);
@@ -150,6 +157,12 @@ export function TextField(props: {
   const [text, setText] = useState(props.value);
   const [focused, setFocused] = useState(false);
   const session = useRef('');
+  // Same as NumberField: show a new value in the same render, not one paint later.
+  const [shownValue, setShownValue] = useState(props.value);
+  if (!focused && shownValue !== props.value) {
+    setShownValue(props.value);
+    setText(props.value);
+  }
   useEffect(() => {
     if (!focused) setText(props.value);
   }, [props.value, focused]);

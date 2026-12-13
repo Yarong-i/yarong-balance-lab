@@ -115,7 +115,7 @@ try {
   await p.locator('.react-flow__node[data-id="furnace"]').click();
   await p.fill('[data-testid=panel-name]', 'Smelter');
   await p.locator('[data-testid=panel-name]').blur();
-  check('english: custom facility name shown', (await nodes()).includes('Smelter'));
+  check('english: custom facility name shown', /(^| \| )Smelter( \| |$)/.test(await nodes()) && (await p.inputValue('[data-testid=panel-name]')) === 'Smelter', await nodes());
   // results in English and in Korean are the same numbers
   await nav(p, 'simulation');
   await waitText(p, 'metric-first', '79.57');
@@ -151,7 +151,7 @@ try {
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-testid=export]')]);
   const file = await dl.path();
   const json = JSON.parse(readFileSync(file, 'utf8'));
-  check('export: stored names and built-in markers', json.model.facilities.find((f) => f.id === 'furnace').name === 'Smelter' && json.builtinNames.facilities.sorter === 'sorter' && !('furnace' in json.builtinNames.facilities));
+  check('export: stored names and built-in markers', json.model.facilities.find((f) => f.id === 'furnace').name === 'Smelter' && json.builtinNames.facilities.sorter === 'sorter' && !('furnace' in json.builtinNames.facilities), `furnace=${json.model.facilities.find((f) => f.id === 'furnace')?.name} markers=${JSON.stringify(json.builtinNames)}`);
   await p.setInputFiles('[data-testid=import-file]', file);
   await p.waitForSelector('[data-testid=dlg-import]');
   if (await p.locator('[data-testid=import-as-new]').count()) await p.click('[data-testid=import-as-new]');
