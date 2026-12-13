@@ -6,9 +6,9 @@ A browser-based economy simulator and auto-balancing tool for idle, incremental,
 
 No installation. No account. Runs entirely in your browser.
 
-[한국어 문서 (Korean)](README.ko.md)
+**[Live Demo](https://yarong.kr/yarong-balance-lab/)** · [한국어 / English](README.ko.md) · [Report a Bug](https://github.com/Yarong-i/yarong-balance-lab/issues/new?template=bug_report.yml) · [Request a Feature](https://github.com/Yarong-i/yarong-balance-lab/issues/new?template=feature_request.yml) · [Technical Overview](docs/TECHNICAL_OVERVIEW.md)
 
-> **Web demo:** not published yet. A hosted version (GitHub Pages) is planned. Until then, run it locally with Node.js; see [Run locally](#run-locally). There is no account and no server: every calculation runs in your browser and projects are saved in the browser's own storage (IndexedDB).
+> **Live demo:** <https://yarong.kr/yarong-balance-lab/> (GitHub Pages). There is no account and no server: every calculation runs in your browser, and projects are saved in that browser's own storage (IndexedDB). See [Your projects and saving](#your-projects-and-saving) before you rely on it for real work.
 
 ![Quick trial: the app finds the sorter price for a 90-second first rebirth, then opens it as a project](docs/assets/quick-trial-demo.gif)
 
@@ -19,6 +19,7 @@ No installation. No account. Runs entirely in your browser.
 - [Two real examples](#two-real-examples)
 - [The problem](#the-problem)
 - [Quick start](#quick-start)
+- [Your projects and saving](#your-projects-and-saving)
 - [Features](#features)
 - [How auto-balancing works](#how-auto-balancing-works)
 - [Algorithms and benchmarks](#algorithms-and-benchmarks)
@@ -67,7 +68,7 @@ Spreadsheets handle a single fixed purchase order well but get hard to maintain 
 
 ## Quick start
 
-1. Open the app (see [Run locally](#run-locally)). It starts on the start screen.
+1. Open the [live demo](https://yarong.kr/yarong-balance-lab/), or run it yourself (see [Run locally](#run-locally)). It starts on the start screen.
 2. Click **Try it now** for the quick trial, or **New project** to start from a blank page or a sample (Scrap Factory, Branching Economy, Two Players).
 3. **Game design**: add facilities and set prices, income and requirements in the diagram or the table.
 4. **Players**: define player types (income multiplier, buying style).
@@ -76,6 +77,13 @@ Spreadsheets handle a single fixed purchase order well but get hard to maintain 
 7. **Before & after**: compare the recommendation with the original, then apply it, undo it, or save it as a new project.
 
 Projects are saved automatically in the browser. Use **My projects** to export a project as JSON or import one.
+
+## Your projects and saving
+
+- Projects are stored only in the browser you use (IndexedDB), on that device. Nothing is sent to a server, and another browser or device does not see them.
+- Clearing this site's browser data (cookies and site data, private windows that close, some cleanup tools) can delete your projects.
+- Export important projects as JSON from **My projects** and keep the file as a backup. You can import it again at any time.
+- Saving is automatic. Before you close the tab, check that the indicator at the top reads **Saved**; while it reads *Saving…* the latest change is still being written.
 
 ## Features
 
@@ -153,6 +161,8 @@ You can override the choice in *Advanced settings*. An English summary of the ca
 - Payments, except as a player's income multiplier
 - Accounts, cloud sync or sharing: projects live in one browser's storage until you export them
 
+The simulation is a model: it does not fully reproduce a real game's economy or how real players behave.
+
 The tool has been checked against its own test suite and independent calculations. It has **not** yet been validated against a shipped game.
 
 Tested on desktop Chrome at 1280×720 and larger.
@@ -199,9 +209,10 @@ node e2e/node-editor.mjs        # diagram editing
 node e2e/perf-sim.mjs           # 200-facility performance
 node e2e/optimizer-cancel.mjs   # stopping auto-balancing
 node e2e/save.mjs               # save and reload, 30 runs (RUNS=n to change)
+node e2e/smoke.mjs              # quick check of a deployed site (HTTPS, assets, Web Worker, trial)
 ```
 
-Screenshots go to `e2e/shots/` (not committed). [.github/workflows/ci.yml](.github/workflows/ci.yml) runs the type check, tests, build and the main browser checks on the sub-path build.
+Screenshots go to `e2e/shots/` (not committed). [.github/workflows/ci.yml](.github/workflows/ci.yml) runs the type check, tests, build and the main browser checks on the sub-path build. On a push to `main`, the same build that passed those checks is deployed to GitHub Pages.
 
 ## Tech stack
 

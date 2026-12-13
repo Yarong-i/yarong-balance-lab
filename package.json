@@ -4,6 +4,14 @@
   "version": "0.1.0",
   "description": "A browser-based game economy simulator and auto-balancing tool for idle, incremental, and tycoon games.",
   "license": "MIT",
+  "homepage": "https://yarong.kr/yarong-balance-lab/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Yarong-i/yarong-balance-lab.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Yarong-i/yarong-balance-lab/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=22"

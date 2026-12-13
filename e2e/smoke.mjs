@@ -49,7 +49,7 @@ async function visit(locale) {
   const { ctx, p, res, problems, offOrigin } = await visit('ko-KR');
   if (BASE.startsWith('https:')) {
     check('HTTPS: page served over https', new URL(p.url()).protocol === 'https:', p.url());
-    check('HTTPS: response secure', !!(await res.securityDetails()), (await res.securityDetails())?.protocol() ?? 'none');
+    check('HTTPS: response secure', !!(await res.securityDetails()), (await res.securityDetails())?.protocol ?? 'none');
   }
   check('page: HTTP 200', res.status() === 200, `${res.status()} ${p.url()}`);
   await p.waitForSelector('[data-testid=home]');
