@@ -11,7 +11,7 @@ import { playerSimInput } from '../model/problem.ts';
 import { compareTrial, longestWait, otherWaitGoal, paybackRows, spanOf, withFirstPrice, type CycleEvent, type PaybackRow } from '../analysis.ts';
 import { money, num, secs, type Precision } from '../format.ts';
 import { useSimBatch } from '../useSim.ts';
-import { ERROR_REASONS } from '../impact.ts';
+import { ERROR_REASONS, metricOf, type ImpactMetric } from '../impact.ts';
 import { Btn, NumberField, Seg, TechDetails } from '../ui/controls.tsx';
 
 /** Rows of the payback table drawn at most (the counts above always use every purchase). */
@@ -25,6 +25,8 @@ export interface WhatIfRequest {
   facilityId: string;
   price: number;
   nonce: number;
+  /** The time the price-impact table compared (missing = first rebirth). The detail compares the same time. */
+  metric?: ImpactMetric;
 }
 
 interface TrialSpec {
@@ -34,6 +36,8 @@ interface TrialSpec {
   facilityId: string;
   price: number;
   originalPrice: number;
+  /** 'goal' when opened from a price-impact table that compared the time to the goal rebirth. */
+  metric: ImpactMetric;
 }
 
 export function SimulationInsight(props: {
@@ -245,7 +249,9 @@ function WhatIf({ project, player, defaultFacility, prec, request }: { project: 
     if (!f) return;
     setPicked(f.id);
     setPrices((m) => ({ ...m, [f.id]: request.price }));
-    setSpec({ key: canonical([baseKey, f.id, request.price, request.nonce]), baseKey, facilityId: f.id, price: request.price, originalPrice: f.baseCost });
+    // with one goal rebirth, "goal" and "first rebirth" are the same time
+    const metric: ImpactMetric = request.metric === 'goal' && model.base.targetRebirths > 1 ? 'goal' : 'firstRebirth';
+    setSpec({ key: canonical([baseKey, f.id, request.price, request.nonce]), baseKey, facilityId: f.id, price: request.price, originalPrice: f.baseCost, metric });
     box.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request?.nonce]);
@@ -275,11 +281,26 @@ function WhatIf({ project, player, defaultFacility, prec, request }: { project: 
   if (!facility) return null;
   const run = () => {
     if (price === null || !(price > 0)) return;
-    setSpec({ key: canonical([baseKey, facility.id, price]), baseKey, facilityId: facility.id, price, originalPrice: facility.baseCost });
+    setSpec({ key: canonical([baseKey, facility.id, price]), baseKey, facilityId: facility.id, price, originalPrice: facility.baseCost, metric: 'firstRebirth' });
   };
 
   let lead: string | null = null;
-  if (cmp && spec) {
+  const goalN = model.base.targetRebirths;
+  const byGoal = spec?.metric === 'goal' && base && trial ? { before: metricOf(base, 'goal'), after: metricOf(trial, 'goal') } : null;
+  if (cmp && spec && byGoal) {
+    const vars = { f: nameOf(spec.facilityId), a: money(spec.originalPrice, unit), b: money(spec.price, unit), n: goalN };
+    const { before, after } = byGoal;
+    lead =
+      before !== null && after !== null
+        ? Math.abs(after - before) < 1e-9
+          ? t('whatif.goal.same', vars)
+          : t(after < before ? 'whatif.goal.faster' : 'whatif.goal.slower', { ...vars, d: s(Math.abs(after - before)) })
+        : before !== null
+          ? t('whatif.goal.lost', vars)
+          : after !== null
+            ? t('whatif.goal.gained', vars)
+            : t('whatif.goal.neither', vars);
+  } else if (cmp && spec) {
     const vars = { f: nameOf(spec.facilityId), a: money(spec.originalPrice, unit), b: money(spec.price, unit) };
     const before = cmp.before.firstRebirth;
     const after = cmp.after.firstRebirth;
@@ -370,6 +391,14 @@ function WhatIf({ project, player, defaultFacility, prec, request }: { project: 
                 </tr>
               </thead>
               <tbody>
+                {byGoal && (
+                  <tr data-testid="whatif-goal">
+                    <td className="l">{t('whatif.row.goal', { n: goalN })}</td>
+                    <td>{byGoal.before === null ? t('whatif.notReached') : s(byGoal.before)}</td>
+                    <td>{byGoal.after === null ? t('whatif.notReached') : s(byGoal.after)}</td>
+                    <td>{delta(byGoal.before, byGoal.after)}</td>
+                  </tr>
+                )}
                 <tr data-testid="whatif-first">
                   <td className="l">{t('sim.firstRebirth')}</td>
                   <td>{s(cmp.before.firstRebirth)}</td>

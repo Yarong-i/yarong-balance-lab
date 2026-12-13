@@ -177,7 +177,8 @@ export function ProjectsPage() {
   );
 }
 
-function NewProjectDialog({ onClose }: { onClose: () => void }) {
+/** The new-project dialog (also used by the start screen, which then opens the workspace through `onCreated`). */
+export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; onCreated?: (p: ProjectDoc) => void }) {
   const store = useStore();
   const { t, lang } = useT();
   const toast = useToast();
@@ -193,6 +194,7 @@ function NewProjectDialog({ onClose }: { onClose: () => void }) {
           const p = store.create(template, name.trim() || placeholder);
           toast(t('projects.createdToast', { name: p.name }));
           onClose();
+          onCreated?.(p);
         }}
       >
         <span className="label">{t('projects.template')}</span>
@@ -309,7 +311,8 @@ function importErrorText(e: ImportError, t: ReturnType<typeof useT>['t']): strin
   }
 }
 
-function ImportDialog({ result, fileName, onClose }: { result: ImportResult; fileName: string; onClose: () => void }) {
+/** Checks and imports a JSON file (also used by the start screen, which then opens the workspace through `onImported`). */
+export function ImportDialog({ result, fileName, onClose, onImported }: { result: ImportResult; fileName: string; onClose: () => void; onImported?: (p: ProjectDoc) => void }) {
   const store = useStore();
   const ws = useWorkspace();
   const { t } = useT();
@@ -389,6 +392,7 @@ function ImportDialog({ result, fileName, onClose }: { result: ImportResult; fil
               const done = store.importProject(p, conflict ? mode : 'new');
               toast(t('import.done', { name: done.name }));
               onClose();
+              onImported?.(done);
             }}
           >
             {t('import.go')}

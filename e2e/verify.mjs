@@ -93,7 +93,7 @@ p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
 try {
   // ── projects ─────────────────────────────────────────────────────────────
-  await p.goto(BASE);
+  await p.goto(BASE + '#workspace');
   await p.waitForSelector('[data-testid=workspace]');
   await nav(p, 'projects');
   const menuKo = await menuLabels(p);

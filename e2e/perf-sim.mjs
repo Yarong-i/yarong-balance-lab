@@ -23,7 +23,7 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, l
 const p = await ctx.newPage();
 const errors = [];
 p.on('pageerror', (e) => errors.push(String(e)));
-await p.goto(BASE);
+await p.goto(BASE + '#workspace');
 await p.waitForSelector('[data-testid=workspace]');
 await p.click('[data-testid=nav-projects]');
 await p.setInputFiles('[data-testid=import-file]', STRESS);

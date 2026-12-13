@@ -62,7 +62,7 @@ try {
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(String(e)));
   p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await p.goto(BASE);
+  await p.goto(BASE + '#workspace');
   await p.waitForSelector('[data-testid=workspace]');
 
   // sorter 480 → 640 in the game design panel

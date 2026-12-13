@@ -294,7 +294,7 @@ function PlayerResult({ project, player, result: r, prec, stale }: { project: Pr
         request={whatIf}
       />
 
-      <ImpactPanel project={project} player={player} prec={prec} onDetail={(facilityId, price) => setWhatIf((w) => ({ facilityId, price, nonce: (w?.nonce ?? 0) + 1 }))} />
+      <ImpactPanel project={project} player={player} prec={prec} onDetail={(facilityId, price, metric) => setWhatIf((w) => ({ facilityId, price, metric, nonce: (w?.nonce ?? 0) + 1 }))} />
 
       <PanelHead title={t('sim.cycles')}>
         {cycleIds.length > 0 && (

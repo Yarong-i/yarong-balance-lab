@@ -50,18 +50,21 @@ export function ResultPanel({ run }: { run: StoredRun }) {
   const pName = (id: string) => players.find((p) => p.id === id)?.name ?? id;
   const d = r.diagnostics;
   const ctx = { model, variables: run.problem.variables, targets: run.problem.targets, players };
+  // Without a must-meet goal, "best" only means "closest to the goals": say that, in a neutral tag.
+  const noRequired = run.problem.targets.length > 0 && !run.problem.targets.some((x) => x.required);
+  const neutral = noRequired && (r.outcome === 'optimal-in-space' || r.outcome === 'best-found');
 
   return (
     <div className="stack" data-testid="opt-result">
       <section className="panel pad fields">
         <div className="between">
           <h2>{t('opt.result')}</h2>
-          <span className={`tag ${OUTCOME_TONE[r.outcome]}`} data-testid="outcome">
-            {t(`state.${r.outcome}` as DictKey)}
+          <span className={`tag ${neutral ? 'gray' : OUTCOME_TONE[r.outcome]}`} data-testid="outcome">
+            {neutral ? t(r.outcome === 'optimal-in-space' ? 'state.closest.all' : 'state.closest.tried') : t(`state.${r.outcome}` as DictKey)}
           </span>
         </div>
         {t(`state.desc.${r.outcome}` as DictKey) && <p data-testid="outcome-desc">{t(`state.desc.${r.outcome}` as DictKey)}</p>}
-        {run.problem.targets.length > 0 && !run.problem.targets.some((x) => x.required) && (
+        {noRequired && (
           <p className="note warn" data-testid="outcome-no-required">
             {t('opt.noRequired')}
           </p>

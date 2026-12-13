@@ -20,3 +20,6 @@ e2e/shots/
 .vscode/
 .idea/
 Thumbs.db
+
+# design mockups (not committed)
+BalanceLab.html

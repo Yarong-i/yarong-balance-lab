@@ -14,6 +14,8 @@ import { PlayersPage } from './pages/PlayersPage.tsx';
 import { SimulationPage } from './pages/SimulationPage.tsx';
 import { OptimizerPage } from './pages/optimizer/OptimizerPage.tsx';
 import { ComparePage } from './pages/ComparePage.tsx';
+import { HomePage } from './pages/HomePage.tsx';
+import { WORKSPACE_HASH } from './home.ts';
 
 export interface PageDef {
   id: PageId;
@@ -42,9 +44,23 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
   }, [store]);
   return (
     <WorkspaceProvider store={store}>
-      {ready || store.getState().ready ? <Shell /> : <LoadingScreen />}
+      {ready || store.getState().ready ? <Root /> : <LoadingScreen />}
     </WorkspaceProvider>
   );
+}
+
+/** Start screen or workspace. Rendered only once storage has loaded, so the start screen never flips between layouts. */
+function Root() {
+  const ws = useWorkspace();
+  useEffect(() => {
+    document.documentElement.lang = ws.lang;
+  }, [ws.lang]);
+  useEffect(() => {
+    // keep the view in the address (no new history entry), so a reload reopens the same view
+    const hash = ws.view === 'workspace' ? WORKSPACE_HASH : '';
+    if (location.hash !== hash && (hash || location.hash === WORKSPACE_HASH)) history.replaceState(history.state, '', location.pathname + location.search + hash);
+  }, [ws.view]);
+  return ws.view === 'home' ? <HomePage /> : <Shell />;
 }
 
 function Shell() {
@@ -52,10 +68,6 @@ function Shell() {
   const ws = useWorkspace();
   const { t } = useT();
   const toast = useToast();
-
-  useEffect(() => {
-    document.documentElement.lang = ws.lang;
-  }, [ws.lang]);
 
   // Global undo / redo; native text editing keeps its own undo inside inputs.
   useEffect(() => {
@@ -100,10 +112,10 @@ function Sidebar({ active }: { active: PageId }) {
   ];
   return (
     <aside className="shell-aside">
-      <div className="brand">
+      <button type="button" className="brand" onClick={() => store.setView('home')} title={t('home.back')} data-testid="go-home">
         <Icon name="logo" size={22} />
         Yarong Balance Lab
-      </div>
+      </button>
       <ProjectSwitch />
       <nav className="nav" aria-label={t('nav.label')}>
         {groups.map((g) => (

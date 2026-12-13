@@ -66,6 +66,9 @@ svg { flex-shrink: 0; }
 }
 .brand { height: 73px; padding: 0 7px; display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 700; letter-spacing: -0.7px; white-space: nowrap; }
 .brand svg { color: var(--c-accent); }
+button.brand { width: 100%; border: 0; background: none; color: inherit; font-family: inherit; cursor: pointer; text-align: left; border-radius: var(--r-btn); }
+button.brand:hover { background: #ffffff0b; }
+button.brand:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 .project-switch { width: 100%; border: 1px solid #32333d; background: #1d1e26; justify-content: flex-start; padding: 11px; text-align: left; margin: 7px 0; }
 .project-switch .grow { display: grid; }
 .cap { color: var(--c-muted-2); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 1.2px; margin: 26px 13px 9px; text-transform: uppercase; }

@@ -11,6 +11,7 @@ import {
   createProject,
   defaultUi,
   duplicateProject,
+  newId,
   type Lang,
   type PageId,
   type ProjectContent,
@@ -38,7 +39,11 @@ export interface WorkspaceState {
   storageKind: ProjectStorage['kind'];
   /** Bumped on every history change so undo/redo buttons re-render. */
   historyTick: number;
+  /** Start screen or workspace (not stored: every visit begins where the app was built to start). */
+  view: WorkspaceView;
 }
+
+export type WorkspaceView = 'home' | 'workspace';
 
 export const SAVE_DEBOUNCE_MS = 300;
 
@@ -55,7 +60,7 @@ export class WorkspaceStore {
   private readonly now: () => number;
 
   /** `lang`: the language detected from the browser, used unless the user has chosen one before. */
-  constructor(storage: ProjectStorage, opts: { lang?: Lang; now?: () => number } = {}) {
+  constructor(storage: ProjectStorage, opts: { lang?: Lang; now?: () => number; view?: WorkspaceView } = {}) {
     this.storage = storage;
     this.now = opts.now ?? (() => Date.now());
     this.state = {
@@ -69,6 +74,7 @@ export class WorkspaceStore {
       save: { status: 'idle', lastSavedAt: null, error: null },
       storageKind: storage.kind,
       historyTick: 0,
+      view: opts.view ?? 'workspace',
     };
   }
 
@@ -198,6 +204,18 @@ export class WorkspaceStore {
     this.touchMeta();
   }
 
+  setView(view: WorkspaceView): void {
+    if (view !== this.state.view) this.set({ view });
+  }
+
+  /** Opens a project in the workspace (from the start screen). */
+  open(id: string, page?: PageId): void {
+    if (!this.hasProject(id)) return;
+    if (id !== this.state.currentId) this.select(id);
+    if (page && page !== this.state.page) this.setPage(page);
+    this.setView('workspace');
+  }
+
   setPage(page: PageId): void {
     const cur = this.current;
     this.set({ page });
@@ -217,6 +235,16 @@ export class WorkspaceStore {
   create(template: TemplateId, name: string): ProjectDoc {
     const p = createProject(template, this.state.lang, name, this.now());
     p.ui.page = this.state.page;
+    this.set({ projects: [...this.state.projects, p], currentId: p.id });
+    this.dirty.add(p.id);
+    this.touchMeta();
+    return p;
+  }
+
+  /** Adds a finished, new project (e.g. made from the quick trial) and selects it. Never replaces an existing one. */
+  addProject(doc: ProjectDoc): ProjectDoc {
+    const p = this.state.projects.some((x) => x.id === doc.id) ? { ...doc, id: newId('p') } : doc;
+    p.ui = { ...p.ui, page: this.state.page };
     this.set({ projects: [...this.state.projects, p], currentId: p.id });
     this.dirty.add(p.id);
     this.touchMeta();

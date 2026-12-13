@@ -30,6 +30,8 @@ const P = {
   copy: 'M8 8h12v12H8zM4 16V4h12',
   download: 'M12 3v12m-5-5 5 5 5-5M4 21h16',
   upload: 'M12 21V9m-5 5 5-5 5 5M4 3h16',
+  /** upload into a tray (start screen) */
+  tray: 'M3 15v5h18v-5M12 16V3M6 9l6-6 6 6',
   help: 'M12 3a9 9 0 1 0 .01 0M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01',
   warn: 'M12 3 2 20h20zM12 10v4M12 17v.01',
   stop: 'M6 6h12v12H6z',

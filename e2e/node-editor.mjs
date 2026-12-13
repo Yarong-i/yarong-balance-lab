@@ -79,7 +79,7 @@ const idle = async () => {
 const firstPreview = () => p.waitForFunction(() => /\d/.test(document.querySelector('[data-testid=preview-first]')?.textContent ?? ''));
 
 try {
-  await p.goto(BASE);
+  await p.goto(BASE + '#workspace');
   await p.waitForSelector('[data-testid=workspace]');
   await click('[data-testid=nav-economy]');
   await p.waitForSelector('[data-testid=fnode]');

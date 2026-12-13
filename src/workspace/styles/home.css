@@ -1,0 +1,125 @@
+/* Start screen — from the approved start-screen design (BalanceLab.html), on the workspace tokens where they match. */
+.home {
+  --home-bg: #111217;
+  --home-head: #15161c;
+  --home-line: #2a2b34;
+  --home-card: #1a1b23;
+  --home-card-line: #32333e;
+  --home-btn: #22232d;
+  --home-btn-line: #383946;
+  --home-accent: #b9a5ff;
+  --home-accent-line: #c5b6ff;
+  --home-accent-ink: #181328;
+  --home-accent-text: #bdaaff;
+  --home-ico-bg: #302b47;
+  --home-ico: #c0afff;
+  --home-muted: #aaacbf;
+  --home-mint: #78dfc3;
+  min-height: 100vh;
+  background: var(--home-bg);
+  color: #f5f5fb;
+  font-size: 15px;
+  letter-spacing: -0.3px;
+  word-break: keep-all;
+}
+.home h1, .home h2, .home h3, .home p { margin: 0; }
+.home-head {
+  height: 74px; padding: 0 5%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border-bottom: 1px solid var(--home-line); background: var(--home-head);
+}
+.home-brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; letter-spacing: -0.65px; }
+.home-cube { width: 34px; height: 34px; }
+.home-main { width: min(1120px, 90%); margin: 5vh auto; }
+.home h1 { font-size: 32px; letter-spacing: -1.4px; }
+.home h2 { font-size: 21px; }
+.home small, .home-foot { color: var(--home-muted); font-size: 14px; line-height: 1.7; }
+.home-lead, .home-hero p, .home-dlg p { color: var(--home-muted); margin-top: 7px; font-size: 16px; line-height: 1.7; }
+.home-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.home-row.gap { justify-content: flex-start; }
+.home-row.gap-s { gap: 8px; justify-content: flex-start; }
+
+.home-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+  cursor: pointer; font: inherit; font-weight: 600; color: inherit; white-space: nowrap;
+  background: var(--home-btn); border: 1px solid var(--home-btn-line); border-radius: 10px; padding: 11px 17px;
+}
+.home-btn:hover:not(:disabled), .home-tile:hover { filter: brightness(1.2); border-color: #ae99ff; }
+.home-btn:focus-visible, .home-tile:focus-visible, .home-link:focus-visible, .home select:focus-visible { outline: 2px solid var(--home-accent); outline-offset: 2px; }
+.home-btn.primary { background: var(--home-accent); border-color: var(--home-accent-line); color: var(--home-accent-ink); }
+.home-btn:disabled { cursor: progress; opacity: 0.75; }
+.home-btn.wide { width: 100%; margin-top: 20px; }
+
+.home-hero {
+  position: relative; overflow: hidden; margin: 28px 0 22px; padding: 40px;
+  border: 1px solid #443c60; border-radius: 18px;
+  background: linear-gradient(112deg, #211f30, #1a1929 60%, #28223e);
+}
+.home-hero-body { position: relative; z-index: 1; max-width: 56%; }
+.home-hero h2 { font-size: clamp(25px, 2.45vw, 36px); line-height: 1.42; letter-spacing: -1.5px; margin: 19px 0 12px; }
+.home-hero .home-btn { margin-top: 27px; padding: 13px 22px; }
+.home-hero.compact { padding: 27px 32px; margin-top: 26px; }
+.home-hero.compact h2 { font-size: 24px; margin: 12px 0 0; }
+.home-hero.compact .home-btn { margin-top: 19px; }
+.home-art {
+  position: absolute; right: 0; top: 0; width: 48%; height: 100%; pointer-events: none;
+  background: radial-gradient(#9570ff36, transparent 68%);
+}
+.home-tag { color: var(--home-accent-text); font-size: 14px; font-weight: 700; display: flex; gap: 10px; align-items: center; }
+.home b { color: var(--home-accent-text); }
+
+.home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.home-tile {
+  display: flex; align-items: center; justify-content: flex-start; gap: 17px; text-align: left; cursor: pointer;
+  padding: 25px; font: inherit; font-size: 18px; font-weight: 600; color: inherit;
+  background: var(--home-card); border: 1px solid var(--home-card-line); border-radius: 18px;
+}
+.home-tile small { display: block; font-weight: 400; margin-top: 5px; }
+.home-ico { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; flex-shrink: 0; background: var(--home-ico-bg); color: var(--home-ico); }
+.home-end { margin-left: auto; color: #9696ac; display: flex; }
+.home-foot { margin: 24px 0; display: flex; align-items: center; gap: 9px; font-size: 13px; }
+
+.home-panel { padding: 26px; margin-top: 26px; background: var(--home-card); border: 1px solid var(--home-card-line); border-radius: 18px; }
+.home-item {
+  margin-top: 20px; padding-top: 20px; border-top: 1px solid #30313c;
+  display: grid; grid-template-columns: 46px minmax(0, 1fr) 24% 20% auto; gap: 16px; align-items: center;
+}
+.home-item-name { min-width: 0; }
+.home-item strong { display: block; font-size: 17px; margin-bottom: 3px; }
+.home-item-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-mini { height: 50px; width: 100%; display: block; }
+.home-link {
+  margin-top: 20px; padding: 16px 0 0; width: 100%; border: 0; border-top: 1px solid #30313c; background: none;
+  color: var(--home-accent-text); font: inherit; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px;
+}
+.home-link:hover { text-decoration: underline; }
+
+.home-dlg {
+  background: #1c1d27; color: #f5f5fb; border: 1px solid #464357; border-radius: 20px; padding: 30px; width: min(520px, 94%);
+  font-size: 15px; letter-spacing: -0.3px; word-break: keep-all;
+}
+.home-dlg::backdrop { background: #06060bcc; }
+.home-dlg h2 { margin: 20px 0 10px; font-size: 21px; }
+.home-dlg .line { border-bottom: 1px solid #393949; padding: 16px 0; }
+.home-dlg b { color: var(--home-accent-text); }
+.home-dlg .mint { color: var(--home-mint); }
+.home-dlg .warn { color: var(--c-amber); }
+.home-dlg select {
+  font: inherit; padding: 10px; color: white; background: #111217; border: 1px solid #444458; border-radius: 8px;
+}
+.home-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+.home-err { color: var(--c-red) !important; }
+
+@media (max-width: 860px) {
+  .home-art { opacity: 0.25; width: 60%; }
+  .home-hero-body { max-width: none; }
+  .home-grid { grid-template-columns: 1fr; }
+  .home-hero { padding: 24px; }
+  .home-mini, .home-item-metric { display: none; }
+  .home-item { grid-template-columns: 46px minmax(0, 1fr) auto; }
+  .home-row { flex-wrap: wrap; }
+  .home-head { height: auto; flex-wrap: wrap; padding: 16px 5%; }
+  .home-tile { padding: 18px; }
+  .home h1 { font-size: 26px; }
+  .home-main { margin-top: 25px; }
+  .home-actions { grid-template-columns: 1fr; }
+}

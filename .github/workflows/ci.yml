@@ -66,6 +66,7 @@ jobs:
         run: |
           node e2e/serve-pages.mjs &
           for i in $(seq 1 30); do curl -sf "$BASE" > /dev/null && break; sleep 1; done
+      - run: node e2e/home.mjs
       - run: node e2e/verify.mjs
       - run: node e2e/i18n.mjs
       - run: node e2e/player-compare.mjs

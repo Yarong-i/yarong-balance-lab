@@ -185,6 +185,10 @@ describe('auto-balancing: the "original" is always the real setting', () => {
       </WorkspaceProvider>,
     );
     expect(text('outcome-no-required')).toContain('필수 목표가 없습니다');
+    // P5.2: the tag itself is neutral (no "best setting" verdict without a must-meet goal)
+    expect(result.outcome).toBe('optimal-in-space');
+    expect(text('outcome')).toBe('모든 조합 중 목표에 가장 가까운 설정');
+    expect(screen.getByTestId('outcome').className).toContain('gray');
   });
 });
 
@@ -224,5 +228,115 @@ describe('formatting never shows a sign or "first" wrongly', () => {
     expect(fill(DICTS.ko['compare.order.diff'], { n: 11 })).toBe('두 플레이어의 구매 순서는 11번째 구매부터 달라졌습니다.');
     expect(fill(DICTS.ko['compare.order.diff'], { n: 21 })).toBe('두 플레이어의 구매 순서는 21번째 구매부터 달라졌습니다.');
     expect(fill(DICTS.en['compare.order.diff'], { n: 1 })).toBe('The purchase order diverged at purchase #1.');
+  });
+});
+
+describe('price impact by goal rebirth → details (P5.2)', () => {
+  it('"Details" compares the same goal-rebirth time the impact table compared', async () => {
+    const store = await ready('ko');
+    act(() => {
+      store.edit((c) => ({ ...c, model: { ...c.model, base: { ...c.model.base, targetRebirths: 3 } } }));
+      store.setPage('simulation');
+    });
+    await screen.findByTestId('impact');
+    fireEvent.change(screen.getByTestId('impact-metric'), { target: { value: 'goal' } });
+    fireEvent.click(screen.getByTestId('impact-run'));
+    await screen.findByTestId('impact-result');
+    fireEvent.click(screen.getByTestId('impact-detail-sorter'));
+    await screen.findByTestId('whatif-result');
+
+    // independent: the engine directly, the price 10 % lower, time to the 3rd rebirth
+    const p = store.current!;
+    const pl = p.players[0]!;
+    const sim = (m: EconomyModel) => simulate(m, { strategy: pl.strategy, seed: pl.seed, recordMode: 'summary' } as SimulationOptions);
+    const lower = structuredClone(p.model);
+    lower.facilities.find((f) => f.id === 'sorter')!.baseCost = 432;
+    const a = sim(p.model).summary;
+    const b = sim(lower).summary;
+    expect(a.goalReached && b.goalReached).toBe(true);
+    const d = (a.totalSeconds - b.totalSeconds).toFixed(2);
+    expect(text('whatif-lead')).toBe(`분류기 첫 구매 가격을 바꾸면(480원 → 432원) 3번째 환생이 ${d}초 빨라집니다.`);
+    expect(text('whatif-goal')).toContain('3번째 환생까지');
+    expect(text('whatif-goal')).toContain(`${a.totalSeconds.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}초`);
+    // the first-rebirth row is still there, below
+    expect(screen.getByTestId('whatif-first')).toBeTruthy();
+  });
+
+  it('with the first-rebirth metric the details stay on the first rebirth', async () => {
+    const store = await ready('ko');
+    act(() => store.setPage('simulation'));
+    await screen.findByTestId('impact');
+    fireEvent.click(screen.getByTestId('impact-run'));
+    await screen.findByTestId('impact-result');
+    fireEvent.click(screen.getByTestId('impact-detail-sorter'));
+    await screen.findByTestId('whatif-result');
+    expect(screen.queryByTestId('whatif-goal')).toBeNull();
+    expect(text('whatif-lead')).toBe('분류기 첫 구매 가격을 바꾸면(480원 → 432원) 첫 환생이 2.00초 빨라집니다.');
+  });
+});
+
+/**
+ * Known floating-point limits (investigated in P5.2, intentionally NOT changed: the fix would change calculation rules).
+ * These tests pin the current behaviour so a future fix is noticed and docs/RELEASE_AUDIT.md (L-5, L-6) is updated.
+ */
+describe('known floating-point limits (documented, unchanged)', () => {
+  it('L-5: an event that lands exactly on a typed time limit can count as past it (0.1 + 0.2 > 0.3)', () => {
+    const m = {
+      schemaVersion: 1,
+      id: 'm',
+      name: 'm',
+      description: '',
+      base: { startingCurrency: 0, baseIncomePerSecond: 1, incomeMultiplier: 1, maxSimulationSeconds: 0.3, targetRebirths: 1 },
+      facilities: [{ id: 'a', name: 'a', baseCost: 0.1, costGrowth: 1, maxLevel: 1, incomePerLevel: 0, multiplierPerLevel: 1, prerequisites: [], purchasable: true }],
+      rebirth: { firstCost: 0.2, costGrowth: 1, bonusPerRebirth: 0, resetCurrency: true, resetFacilities: true },
+    } as unknown as EconomyModel;
+    const opts = { strategy: { type: 'cheapest' }, seed: 1, recordMode: 'summary' } as SimulationOptions;
+    expect(simulate(m, opts).summary.endReason).toBe('time-limit');
+    m.base.maxSimulationSeconds = 0.1 + 0.2; // one unit in the last place more
+    expect(simulate(m, opts).summary.endReason).toBe('goal-reached');
+  });
+
+  it('L-5 range: a limit equal to a time the engine reported never flips (sample models, every player, 1–10 rebirths)', async () => {
+    const { createProject } = await import('../src/workspace/model/project.ts');
+    const { playerSimInput } = await import('../src/workspace/model/problem.ts');
+    let n = 0;
+    for (const tpl of ['scrap', 'branching', 'players'] as const) {
+      const p = createProject(tpl, 'ko', undefined, 0);
+      for (const pl of p.players)
+        for (const k of [1, 2, 3, 5, 10]) {
+          const model = structuredClone(p.model);
+          model.base.targetRebirths = k;
+          const inp = playerSimInput(model, pl, 'summary');
+          const free = simulate(inp.model, inp.options);
+          if (!free.summary.goalReached) continue;
+          inp.model.base.maxSimulationSeconds = free.summary.totalSeconds;
+          expect(simulate(inp.model, inp.options).summary.endReason).toBe('goal-reached');
+          n++;
+        }
+    }
+    expect(n).toBeGreaterThan(20);
+  });
+
+  it('L-6: must-meet bounds closer than the 1e-9 relative tolerance are reported as conflicting while the best candidate meets both', async () => {
+    const { createProject } = await import('../src/workspace/model/project.ts');
+    const base = createProject('scrap', 'ko', undefined, 0);
+    const v = 79.5675936493;
+    const problem = (gap: number) =>
+      ({
+        baseModel: base.model,
+        variables: [{ id: 'v', target: { kind: 'facility', facilityId: 'sorter', field: 'baseCost' }, enabled: true, min: 240, max: 960, step: 10, integer: true }],
+        scenarios: [{ id: 'player-1', name: 'p', strategy: base.players[0]!.strategy, incomeMultiplier: 1, seed: 1 }],
+        targets: [
+          { id: 'lo', scenarioId: 'player-1', metric: { kind: 'rebirthCumulativeTime', rebirth: 1 }, type: 'atMost', value: v, required: true, weight: 1, scale: 1 },
+          { id: 'hi', scenarioId: 'player-1', metric: { kind: 'rebirthCumulativeTime', rebirth: 1 }, type: 'atLeast', value: v + gap, required: true, weight: 1, scale: 1 },
+        ],
+      }) as OptimizationProblem;
+    const near = runOptimization(problem(2e-8), { algorithm: 'exhaustive', seed: 1 });
+    expect(near.outcome).toBe('infeasible-targets');
+    expect(near.best!.evaluation.requiredSatisfied).toBe(true);
+    // from about 1e-9 × 79.57 ≈ 8e-8 s apart, both agree again
+    const far = runOptimization(problem(1e-7), { algorithm: 'exhaustive', seed: 1 });
+    expect(far.outcome).toBe('infeasible-targets');
+    expect(far.best!.evaluation.requiredSatisfied).toBe(false);
   });
 });
